@@ -76,6 +76,12 @@ pub fn dismiss_alert(db: State<'_, DbState>, id: String) -> Result<(), String> {
 }
 
 #[tauri::command]
+pub fn clear_alert_history(db: State<'_, DbState>) -> Result<usize, String> {
+    let conn = lock_db(&db)?;
+    db::clear_alert_history(&conn)
+}
+
+#[tauri::command]
 pub fn export_backup(db: State<'_, DbState>) -> Result<BackupPayload, String> {
     let conn = lock_db(&db)?;
     db::export_backup(&conn)

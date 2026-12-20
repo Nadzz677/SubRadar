@@ -51,6 +51,10 @@ export function dismissAlert(id: string): Promise<void> {
   return invoke<void>("dismiss_alert", { id });
 }
 
+export function clearAlertHistory(): Promise<number> {
+  return invoke<number>("clear_alert_history");
+}
+
 export function exportBackup(): Promise<BackupPayload> {
   return invoke<BackupPayload>("export_backup");
 }

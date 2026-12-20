@@ -1,5 +1,6 @@
 import { type ChangeEvent, useRef, useState } from "react";
 import { Calendar, ImagePlus, Link2, Mail, Plus, Sparkles, X } from "lucide-react";
+import { CurrencyDropdown } from "../components/CurrencyDropdown";
 import { LogoPickerModal } from "../components/LogoPickerModal";
 import { ServiceAvatar } from "../components/ServiceAvatar";
 import { ToggleSwitch } from "../components/ToggleSwitch";
@@ -7,7 +8,6 @@ import { toPresetLogoData, type ServiceLogoPreset } from "../data/servicePresets
 import {
   addDaysToIsoDate,
   centsToInputValue,
-  CURRENCIES,
   formatCents,
   formatFullDate,
   getCurrencyMeta,
@@ -425,18 +425,12 @@ export function AddPlan({
               <label htmlFor="plan-currency" className="text-sm font-semibold">
                 Currency
               </label>
-              <select
+              <CurrencyDropdown
                 id="plan-currency"
                 value={currency}
-                onChange={(e) => setCurrency(e.target.value as Currency)}
-                className="min-h-[48px] w-full rounded-[var(--radius-control)] border border-[var(--color-border)] bg-[var(--color-surface)] px-3 text-sm font-medium text-[var(--color-text)] focus:border-[var(--color-accent)] focus:outline-none"
-              >
-                {CURRENCIES.map((item) => (
-                  <option key={item.code} value={item.code}>
-                    {item.label}
-                  </option>
-                ))}
-              </select>
+                onChange={setCurrency}
+                fullWidth
+              />
             </div>
           </div>
 

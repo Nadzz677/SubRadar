@@ -1,4 +1,4 @@
-import { fireEvent, render, screen } from "@testing-library/react";
+import { fireEvent, render, screen, waitFor } from "@testing-library/react";
 import { describe, expect, it, vi } from "vitest";
 import { Alerts } from "./Alerts";
 import type { AlertHistoryEntry, Plan } from "../types/subscription";
@@ -25,7 +25,7 @@ function makePlan(id: string, name: string, nextChargeDate: string, offset = 7):
 describe("Alerts screen", () => {
   const now = new Date(2026, 11, 21, 1, 50, 0);
 
-  it("groups past due, due soon, and upcoming reminders accurately", () => {
+  it("hides past charges and groups Due Soon and Upcoming reminders accurately", () => {
     const plans: Plan[] = [
       makePlan("p-past", "OneDrive", "2026-12-01", 7),
       makePlan("p-soon", "Google AI Pro", "2026-12-21", 7),
@@ -43,22 +43,23 @@ describe("Alerts screen", () => {
         alertHistory={history}
         onSelectPlan={vi.fn()}
         onDismissAlert={vi.fn().mockResolvedValue(undefined)}
+        onClearHistory={vi.fn().mockResolvedValue(undefined)}
         now={now}
       />
     );
 
-    expect(screen.getByText("Past Due")).toBeInTheDocument();
+    expect(screen.queryByText("Past Due")).not.toBeInTheDocument();
+    expect(screen.queryByText("OneDrive")).not.toBeInTheDocument();
     expect(screen.getByText("Due Soon")).toBeInTheDocument();
     expect(screen.getByText("Upcoming")).toBeInTheDocument();
-    expect(screen.getByText("1 past due · 1 due soon")).toBeInTheDocument();
-    expect(screen.getByText("Missed charge · 1 wk before")).toBeInTheDocument();
+    expect(screen.getByText("1 due soon")).toBeInTheDocument();
     expect(screen.getByText("Charges today · 1 wk before")).toBeInTheDocument();
-    expect(screen.getByText("20d ago")).toBeInTheDocument();
     expect(screen.getByText("Today")).toBeInTheDocument();
   });
 
-  it("hides dismissed alerts from active groups and supports Mark all read", () => {
+  it("opens full alert history modal and clears history after confirmation", async () => {
     const onDismissAlert = vi.fn().mockResolvedValue(undefined);
+    const onClearHistory = vi.fn().mockResolvedValue(undefined);
     const plans: Plan[] = [
       makePlan("p-1", "OneDrive", "2026-12-01", 7),
       makePlan("p-2", "Spotify", "2026-12-21", 7),
@@ -74,15 +75,22 @@ describe("Alerts screen", () => {
         alertHistory={history}
         onSelectPlan={vi.fn()}
         onDismissAlert={onDismissAlert}
+        onClearHistory={onClearHistory}
         now={now}
       />
     );
 
-    expect(screen.queryByText("Past Due")).not.toBeInTheDocument();
-    expect(screen.getByText("Recent")).toBeInTheDocument();
-    expect(screen.getByText("Read")).toBeInTheDocument();
-
     fireEvent.click(screen.getByRole("button", { name: "Mark Spotify alert read" }));
     expect(onDismissAlert).toHaveBeenCalledWith("a-2");
+
+    fireEvent.click(screen.getByRole("button", { name: /View all \(1\)/i }));
+    expect(screen.getByRole("dialog", { name: /Alert History/i })).toBeInTheDocument();
+
+    fireEvent.click(screen.getByRole("button", { name: "Clear History" }));
+    fireEvent.click(screen.getByRole("button", { name: "Clear" }));
+
+    await waitFor(() => {
+      expect(onClearHistory).toHaveBeenCalledTimes(1);
+    });
   });
 });

@@ -2,6 +2,7 @@ import { useCallback, useEffect, useRef, useState } from "react";
 import { BottomNav } from "./components/BottomNav";
 import { ExitConfirmModal } from "./components/ExitConfirmModal";
 import {
+  clearAlertHistory as invokeClearAlertHistory,
   deletePlan as invokeDeletePlan,
   dismissAlert as invokeDismissAlert,
   exportBackup as invokeExportBackup,
@@ -382,6 +383,18 @@ export function App() {
     }
   };
 
+  const handleClearAlertHistory = async () => {
+    if (isTauriRuntime()) {
+      await invokeClearAlertHistory();
+      setAlertHistory(await getAlertHistory());
+    } else {
+      setAlertHistory((prev) =>
+        prev.filter((entry) => entry.status === "scheduled")
+      );
+    }
+    showToast("Alert history cleared.");
+  };
+
   const handleExportBackup = async (): Promise<BackupPayload> => {
     if (isTauriRuntime()) {
       return invokeExportBackup();
@@ -417,12 +430,13 @@ export function App() {
   const selectedPlan = plans.find((p) => p.id === selectedPlanId) ?? null;
   const pendingAlertCount = plans.filter((plan) => {
     if (plan.status === "canceled" || !plan.reminderEnabled) return false;
+    const daysUntilCharge = daysUntilDate(plan.nextChargeDate);
+    if (daysUntilCharge < 0) return false;
     const scheduled = alertHistory.find(
       (entry) => entry.planId === plan.id && entry.status === "scheduled"
     );
     const latest = alertHistory.find((entry) => entry.planId === plan.id);
     if (!scheduled && latest?.status === "dismissed") return false;
-    const daysUntilCharge = daysUntilDate(plan.nextChargeDate);
     const alertDate = addDaysToIsoDate(plan.nextChargeDate, -plan.reminderOffsetDays);
     const daysUntilAlert = daysUntilDate(alertDate);
     return daysUntilCharge <= 2 || daysUntilAlert <= 3;
@@ -500,6 +514,7 @@ export function App() {
             alertHistory={alertHistory}
             onSelectPlan={handleSelectPlan}
             onDismissAlert={handleDismissAlert}
+            onClearHistory={handleClearAlertHistory}
           />
         )}
         {route === "settings" && (

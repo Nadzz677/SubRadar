@@ -29,7 +29,9 @@ describe("Settings screen", () => {
       );
     });
 
-    fireEvent.change(screen.getByLabelText("Currency"), { target: { value: "MYR" } });
+    fireEvent.click(screen.getByRole("button", { name: "Currency" }));
+    expect(screen.getByRole("dialog", { name: "Choose Currency" })).toBeInTheDocument();
+    fireEvent.click(screen.getByRole("option", { name: /Malaysian Ringgit/i }));
     await waitFor(() => {
       expect(onUpdateSettings).toHaveBeenCalledWith(
         expect.objectContaining({ currency: "MYR" })

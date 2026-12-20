@@ -17,23 +17,24 @@ export interface CurrencyMeta {
   code: Currency;
   symbol: string;
   label: string;
+  name: string;
   zeroDecimal?: boolean;
 }
 
 export const CURRENCIES: readonly CurrencyMeta[] = [
-  { code: "USD", symbol: "$", label: "USD ($)" },
-  { code: "MYR", symbol: "RM ", label: "MYR (RM)" },
-  { code: "EUR", symbol: "€", label: "EUR (€)" },
-  { code: "GBP", symbol: "£", label: "GBP (£)" },
-  { code: "SGD", symbol: "S$", label: "SGD (S$)" },
-  { code: "AUD", symbol: "A$", label: "AUD (A$)" },
-  { code: "CAD", symbol: "C$", label: "CAD (C$)" },
-  { code: "JPY", symbol: "¥", label: "JPY (¥)", zeroDecimal: true },
-  { code: "KRW", symbol: "₩", label: "KRW (₩)", zeroDecimal: true },
-  { code: "INR", symbol: "₹", label: "INR (₹)" },
-  { code: "IDR", symbol: "Rp ", label: "IDR (Rp)", zeroDecimal: true },
-  { code: "PHP", symbol: "₱", label: "PHP (₱)" },
-  { code: "THB", symbol: "฿", label: "THB (฿)" },
+  { code: "USD", symbol: "$", label: "USD ($)", name: "US Dollar" },
+  { code: "MYR", symbol: "RM ", label: "MYR (RM)", name: "Malaysian Ringgit" },
+  { code: "EUR", symbol: "€", label: "EUR (€)", name: "Euro" },
+  { code: "GBP", symbol: "£", label: "GBP (£)", name: "British Pound" },
+  { code: "SGD", symbol: "S$", label: "SGD (S$)", name: "Singapore Dollar" },
+  { code: "AUD", symbol: "A$", label: "AUD (A$)", name: "Australian Dollar" },
+  { code: "CAD", symbol: "C$", label: "CAD (C$)", name: "Canadian Dollar" },
+  { code: "JPY", symbol: "¥", label: "JPY (¥)", name: "Japanese Yen", zeroDecimal: true },
+  { code: "KRW", symbol: "₩", label: "KRW (₩)", name: "South Korean Won", zeroDecimal: true },
+  { code: "INR", symbol: "₹", label: "INR (₹)", name: "Indian Rupee" },
+  { code: "IDR", symbol: "Rp ", label: "IDR (Rp)", name: "Indonesian Rupiah", zeroDecimal: true },
+  { code: "PHP", symbol: "₱", label: "PHP (₱)", name: "Philippine Peso" },
+  { code: "THB", symbol: "฿", label: "THB (฿)", name: "Thai Baht" },
 ] as const;
 
 export function getCurrencyMeta(code: Currency): CurrencyMeta {

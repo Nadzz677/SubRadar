@@ -1,4 +1,6 @@
-import { Bell, Check, CheckCheck } from "lucide-react";
+import { useState } from "react";
+import { createPortal } from "react-dom";
+import { Bell, Check, CheckCheck, History, Trash2, X } from "lucide-react";
 import { ServiceAvatar } from "../components/ServiceAvatar";
 import {
   addDaysToIsoDate,
@@ -14,6 +16,7 @@ interface AlertsProps {
   alertHistory: AlertHistoryEntry[];
   onSelectPlan: (planId: string) => void;
   onDismissAlert: (alertId: string) => Promise<void>;
+  onClearHistory: () => Promise<void>;
   now?: Date;
 }
 
@@ -23,7 +26,7 @@ interface AlertRowItem {
   daysUntilCharge: number;
   daysUntilAlert: number;
   alertId: string | null;
-  bucket: "past" | "soon" | "later";
+  bucket: "soon" | "later";
 }
 
 function shortOffsetLabel(offsetDays: number): string {
@@ -38,34 +41,35 @@ export function Alerts({
   alertHistory,
   onSelectPlan,
   onDismissAlert,
+  onClearHistory,
   now,
 }: AlertsProps) {
+  const [showHistoryModal, setShowHistoryModal] = useState(false);
+  const [confirmClear, setConfirmClear] = useState(false);
+  const [clearing, setClearing] = useState(false);
   const currentNow = now ?? new Date();
 
   const items: AlertRowItem[] = [];
   for (const plan of plans) {
     if (plan.status === "canceled" || !plan.reminderEnabled) continue;
 
+    const daysUntilCharge = daysUntilDate(plan.nextChargeDate, currentNow);
+    // Only show reminders for charges due today or in the future.
+    if (daysUntilCharge < 0) continue;
+
     const scheduledEntry = alertHistory.find(
       (entry) => entry.planId === plan.id && entry.status === "scheduled"
     );
-    const alertDate = addDaysToIsoDate(plan.nextChargeDate, -plan.reminderOffsetDays);
-    const daysUntilCharge = daysUntilDate(plan.nextChargeDate, currentNow);
-    const daysUntilAlert = daysUntilDate(alertDate, currentNow);
-
-    // If the plan's latest scheduled reminder was already dismissed and there is no new
-    // scheduled entry, keep it tucked in Recent instead of repeating in active buckets.
     const latestForPlan = alertHistory.find((entry) => entry.planId === plan.id);
     if (!scheduledEntry && latestForPlan?.status === "dismissed") {
       continue;
     }
 
+    const alertDate = addDaysToIsoDate(plan.nextChargeDate, -plan.reminderOffsetDays);
+    const daysUntilAlert = daysUntilDate(alertDate, currentNow);
+
     const bucket: AlertRowItem["bucket"] =
-      daysUntilCharge < 0
-        ? "past"
-        : daysUntilCharge <= 2 || daysUntilAlert <= 3
-        ? "soon"
-        : "later";
+      daysUntilCharge <= 2 || daysUntilAlert <= 3 ? "soon" : "later";
 
     items.push({
       plan,
@@ -77,9 +81,6 @@ export function Alerts({
     });
   }
 
-  const pastDueItems = items
-    .filter((item) => item.bucket === "past")
-    .sort((a, b) => a.plan.nextChargeDate.localeCompare(b.plan.nextChargeDate));
   const soonItems = items
     .filter((item) => item.bucket === "soon")
     .sort((a, b) => a.plan.nextChargeDate.localeCompare(b.plan.nextChargeDate));
@@ -87,14 +88,14 @@ export function Alerts({
     .filter((item) => item.bucket === "later")
     .sort((a, b) => a.alertDate.localeCompare(b.alertDate));
 
-  const recentHistory = alertHistory.filter(
+  const historyItems = alertHistory.filter(
     (entry) =>
       entry.status === "sent" ||
       entry.status === "canceled" ||
       entry.status === "dismissed"
   );
 
-  const dismissibleIds = [...pastDueItems, ...soonItems]
+  const dismissibleIds = soonItems
     .map((item) => item.alertId)
     .filter((id): id is string => id !== null);
 
@@ -104,19 +105,18 @@ export function Alerts({
     }
   };
 
-  const summaryParts: string[] = [];
-  if (pastDueItems.length > 0) summaryParts.push(`${pastDueItems.length} past due`);
-  if (soonItems.length > 0) summaryParts.push(`${soonItems.length} due soon`);
+  const handleClearHistory = async () => {
+    setClearing(true);
+    try {
+      await onClearHistory();
+      setConfirmClear(false);
+      setShowHistoryModal(false);
+    } finally {
+      setClearing(false);
+    }
+  };
 
   const renderBadge = (item: AlertRowItem) => {
-    if (item.bucket === "past") {
-      const overdueDays = Math.abs(item.daysUntilCharge);
-      return (
-        <span className="shrink-0 rounded-full bg-[var(--color-danger-soft)] px-2 py-0.5 text-[10.5px] font-semibold text-[var(--color-danger)]">
-          {overdueDays === 1 ? "1d ago" : `${overdueDays}d ago`}
-        </span>
-      );
-    }
     if (item.plan.status === "trial") {
       return (
         <span className="shrink-0 rounded-full bg-[var(--color-trial-soft)] px-2 py-0.5 text-[10.5px] font-semibold text-[var(--color-trial-text)]">
@@ -143,9 +143,6 @@ export function Alerts({
 
   const renderSubtitle = (item: AlertRowItem) => {
     const offset = shortOffsetLabel(item.plan.reminderOffsetDays);
-    if (item.bucket === "past") {
-      return `Missed charge · ${offset}`;
-    }
     if (item.daysUntilCharge === 0) {
       return `Charges today · ${offset}`;
     }
@@ -219,8 +216,12 @@ export function Alerts({
     );
   };
 
-  const hasActiveAlerts =
-    pastDueItems.length > 0 || soonItems.length > 0 || laterItems.length > 0;
+  const renderStatusLabel = (status: AlertHistoryEntry["status"]) => {
+    if (status === "dismissed") return "Read";
+    return status;
+  };
+
+  const hasActiveAlerts = soonItems.length > 0 || laterItems.length > 0;
 
   return (
     <section className="mx-auto max-w-md space-y-5 px-4 pt-5">
@@ -228,8 +229,8 @@ export function Alerts({
         <div>
           <h1 className="text-[28px] font-bold tracking-tight">Alerts</h1>
           <p className="mt-0.5 text-xs text-[var(--color-text-secondary)]">
-            {summaryParts.length > 0
-              ? summaryParts.join(" · ")
+            {soonItems.length > 0
+              ? `${soonItems.length} due soon`
               : "All reminders are up to date"}
           </p>
         </div>
@@ -257,19 +258,31 @@ export function Alerts({
         </div>
       ) : (
         <>
-          {renderGroup("Past Due", pastDueItems, "text-[var(--color-danger)]")}
           {renderGroup("Due Soon", soonItems, "text-[var(--color-trial)]")}
           {renderGroup("Upcoming", laterItems)}
         </>
       )}
 
-      {recentHistory.length > 0 && (
+      {historyItems.length > 0 && (
         <div className="space-y-2">
-          <h2 className="px-1 text-xs font-semibold uppercase tracking-wide text-[var(--color-text-secondary)]">
-            Recent
-          </h2>
+          <div className="flex items-center justify-between px-1">
+            <h2 className="text-xs font-semibold uppercase tracking-wide text-[var(--color-text-secondary)]">
+              History
+            </h2>
+            <button
+              type="button"
+              onClick={() => {
+                setConfirmClear(false);
+                setShowHistoryModal(true);
+              }}
+              className="inline-flex min-h-[32px] items-center gap-1 text-xs font-semibold text-[var(--color-accent)]"
+            >
+              <History size={13} />
+              View all ({historyItems.length})
+            </button>
+          </div>
           <div className="divide-y divide-[var(--color-border)] overflow-hidden rounded-[var(--radius-card)] border border-[var(--color-border)] bg-[var(--color-surface)] shadow-[var(--shadow-card)]">
-            {recentHistory.slice(0, 12).map((entry) => (
+            {historyItems.slice(0, 4).map((entry) => (
               <div
                 key={entry.id}
                 className="flex min-h-[58px] items-center justify-between gap-3 px-4 py-3"
@@ -281,13 +294,100 @@ export function Alerts({
                   </p>
                 </div>
                 <span className="shrink-0 rounded-full bg-[var(--color-surface-muted)] px-2.5 py-1 text-[11px] font-medium capitalize text-[var(--color-text-secondary)]">
-                  {entry.status === "dismissed" ? "Read" : entry.status}
+                  {renderStatusLabel(entry.status)}
                 </span>
               </div>
             ))}
           </div>
         </div>
       )}
+
+      {showHistoryModal &&
+        createPortal(
+          <div
+            role="dialog"
+            aria-modal="true"
+            aria-labelledby="alert-history-title"
+            className="modal-backdrop-enter fixed inset-0 z-50 flex items-end justify-center bg-black/45 backdrop-blur-[2px]"
+            onClick={() => setShowHistoryModal(false)}
+          >
+            <div
+              className="modal-card-enter flex max-h-[82vh] w-full max-w-md flex-col rounded-t-[24px] border border-[var(--color-border)] bg-[var(--color-surface)] p-4 shadow-[var(--shadow-nav)]"
+              style={{ paddingBottom: "calc(18px + var(--safe-bottom))" }}
+              onClick={(e) => e.stopPropagation()}
+            >
+              <div className="mb-3 flex items-center justify-between">
+                <h2 id="alert-history-title" className="text-lg font-bold tracking-tight">
+                  Alert History ({historyItems.length})
+                </h2>
+                <button
+                  type="button"
+                  onClick={() => setShowHistoryModal(false)}
+                  aria-label="Close alert history"
+                  className="flex h-10 w-10 items-center justify-center rounded-full bg-[var(--color-surface-muted)] text-[var(--color-text-secondary)]"
+                >
+                  <X size={18} />
+                </button>
+              </div>
+
+              <div className="min-h-0 flex-1 overflow-y-auto overscroll-contain pr-0.5">
+                <div className="divide-y divide-[var(--color-border)] overflow-hidden rounded-[var(--radius-control)] border border-[var(--color-border)] bg-[var(--color-bg)]">
+                  {historyItems.map((entry) => (
+                    <div
+                      key={entry.id}
+                      className="flex min-h-[58px] items-center justify-between gap-3 px-4 py-3"
+                    >
+                      <div className="min-w-0 flex-1">
+                        <p className="truncate text-sm font-medium">{entry.planName}</p>
+                        <p className="text-xs text-[var(--color-text-secondary)]">
+                          {formatShortDate(entry.scheduledFor.slice(0, 10))}
+                        </p>
+                      </div>
+                      <span className="shrink-0 rounded-full bg-[var(--color-surface-muted)] px-2.5 py-1 text-[11px] font-medium capitalize text-[var(--color-text-secondary)]">
+                        {renderStatusLabel(entry.status)}
+                      </span>
+                    </div>
+                  ))}
+                </div>
+              </div>
+
+              {confirmClear ? (
+                <div className="mt-3 space-y-2.5 rounded-[var(--radius-control)] border border-[var(--color-danger-border)] bg-[var(--color-danger-soft)] p-3">
+                  <p className="text-center text-xs font-medium text-[var(--color-danger)]">
+                    Clear all alert history?
+                  </p>
+                  <div className="grid grid-cols-2 gap-2">
+                    <button
+                      type="button"
+                      onClick={() => setConfirmClear(false)}
+                      className="min-h-[42px] rounded-xl border border-[var(--color-border)] bg-[var(--color-surface)] text-xs font-semibold text-[var(--color-text)]"
+                    >
+                      Cancel
+                    </button>
+                    <button
+                      type="button"
+                      disabled={clearing}
+                      onClick={() => void handleClearHistory()}
+                      className="min-h-[42px] rounded-xl bg-[var(--color-danger)] text-xs font-semibold text-white disabled:opacity-60"
+                    >
+                      {clearing ? "Clearing..." : "Clear"}
+                    </button>
+                  </div>
+                </div>
+              ) : (
+                <button
+                  type="button"
+                  onClick={() => setConfirmClear(true)}
+                  className="mt-3 flex min-h-[46px] w-full shrink-0 items-center justify-center gap-2 rounded-[var(--radius-control)] border border-[var(--color-danger-border)] bg-[var(--color-danger-soft)] text-sm font-semibold text-[var(--color-danger)]"
+                >
+                  <Trash2 size={16} />
+                  Clear History
+                </button>
+              )}
+            </div>
+          </div>,
+          document.body
+        )}
     </section>
   );
 }

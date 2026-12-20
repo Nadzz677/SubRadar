@@ -31,6 +31,7 @@ pub fn run() {
             commands::update_settings,
             commands::get_alert_history,
             commands::dismiss_alert,
+            commands::clear_alert_history,
             commands::export_backup,
             commands::import_backup,
         ])

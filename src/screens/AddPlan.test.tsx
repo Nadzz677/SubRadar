@@ -104,7 +104,7 @@ describe("AddPlan screen", () => {
     });
     expect(screen.getByLabelText("Service Name")).toHaveValue("Spotify");
     expect(screen.getByLabelText(/Price/)).toHaveValue("15.90");
-    expect(screen.getByLabelText("Currency")).toHaveValue("MYR");
+    expect(screen.getByRole("button", { name: "Currency" })).toHaveTextContent("MYR (RM)");
   });
 
   it("opens popular logo picker, prefills service name, and offers device photo upload", async () => {

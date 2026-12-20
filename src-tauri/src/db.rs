@@ -586,6 +586,14 @@ pub fn dismiss_alert(conn: &Connection, id: &str) -> Result<(), String> {
     Ok(())
 }
 
+pub fn clear_alert_history(conn: &Connection) -> Result<usize, String> {
+    conn.execute(
+        "DELETE FROM alert_history WHERE status IN ('sent', 'canceled', 'dismissed')",
+        [],
+    )
+    .map_err(|e| format!("Failed to clear alert history: {e}"))
+}
+
 pub fn export_backup(conn: &Connection) -> Result<BackupPayload, String> {
     let settings = get_settings(conn)?;
     let plans = list_plans(conn)?;
@@ -842,6 +850,9 @@ mod tests {
         dismiss_alert(&conn, &active_alert.id).unwrap();
         let after_dismiss = list_alert_history(&conn).unwrap();
         assert!(after_dismiss.iter().any(|a| a.id == active_alert.id && a.status == "dismissed"));
+        let cleared = clear_alert_history(&conn).unwrap();
+        assert_eq!(cleared, 2);
+        assert!(list_alert_history(&conn).unwrap().is_empty());
         assert!(dismiss_alert(&conn, "missing-alert").is_err());
         assert!(delete_plan(&conn, "missing-plan").is_err());
     }

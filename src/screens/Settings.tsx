@@ -7,15 +7,11 @@ import {
   Upload,
 } from "lucide-react";
 import { GitHubIcon, GoogleIcon } from "../components/BrandIcons";
+import { CurrencyDropdown } from "../components/CurrencyDropdown";
 import { ThemeDropdown } from "../components/ThemeDropdown";
 import { ToggleSwitch } from "../components/ToggleSwitch";
 import { openSafeHttpsUrl } from "../lib/links";
-import {
-  CURRENCIES,
-  type AppSettings,
-  type BackupPayload,
-  type Currency,
-} from "../types/subscription";
+import type { AppSettings, BackupPayload } from "../types/subscription";
 
 const GITHUB_URL = "https://github.com/Nadzz677";
 
@@ -157,18 +153,11 @@ export function Settings({
             <label htmlFor="settings-currency" className="text-sm font-medium">
               Currency
             </label>
-            <select
+            <CurrencyDropdown
               id="settings-currency"
               value={settings.currency}
-              onChange={(e) => void patch({ currency: e.target.value as Currency })}
-              className="min-h-[40px] rounded-xl bg-[var(--color-surface-muted)] px-3 text-sm font-semibold text-[var(--color-text)] focus:outline-none"
-            >
-              {CURRENCIES.map((item) => (
-                <option key={item.code} value={item.code}>
-                  {item.label}
-                </option>
-              ))}
-            </select>
+              onChange={(next) => void patch({ currency: next })}
+            />
           </div>
 
           <div className="flex min-h-[58px] items-center justify-between gap-3 px-4">

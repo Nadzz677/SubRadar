@@ -107,8 +107,10 @@ describe("SubRadar screens & user flows", () => {
     expect(document.documentElement.dataset.theme).toBe("espresso");
     expect(document.documentElement.classList.contains("theme-transitioning")).toBe(true);
 
-    const currencySelect = screen.getByLabelText("Currency") as HTMLSelectElement;
-    expect(currencySelect.options.length).toBeGreaterThanOrEqual(10);
+    fireEvent.click(screen.getByRole("button", { name: "Currency" }));
+    const currencyOptions = screen.getAllByRole("option");
+    expect(currencyOptions.length).toBeGreaterThanOrEqual(10);
+    fireEvent.click(screen.getByRole("button", { name: "Close currency picker" }));
 
     fireEvent.click(screen.getByRole("button", { name: "Replay welcome tour" }));
     expect(

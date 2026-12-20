@@ -420,7 +420,7 @@ export function App() {
 
   if (route === "welcome") {
     return (
-      <main className="min-h-screen bg-[var(--color-bg)] text-[var(--color-text)]">
+      <main className="min-h-screen bg-transparent text-[var(--color-text)]">
         <WelcomeTour
           onComplete={(enable) => void handleCompleteOnboarding(enable)}
           onRequestExit={() => setShowExitConfirm(true)}
@@ -436,7 +436,7 @@ export function App() {
 
   return (
     <div
-      className="min-h-screen bg-[var(--color-bg)] text-[var(--color-text)]"
+      className="min-h-screen bg-transparent text-[var(--color-text)]"
       style={{
         paddingTop: "var(--safe-top)",
         paddingBottom: "calc(var(--nav-height) + 34px + var(--safe-bottom))",

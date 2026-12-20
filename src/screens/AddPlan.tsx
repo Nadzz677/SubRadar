@@ -4,8 +4,10 @@ import { ToggleSwitch } from "../components/ToggleSwitch";
 import {
   addDaysToIsoDate,
   centsToInputValue,
+  CURRENCIES,
   formatCents,
   formatFullDate,
+  getCurrencyMeta,
   parsePriceInputToCents,
   reminderOffsetLabel,
   todayIsoLocal,
@@ -346,7 +348,7 @@ export function AddPlan({
           <div className="grid grid-cols-2 gap-3">
             <div className="space-y-1.5">
               <label htmlFor="plan-price" className="text-sm font-semibold">
-                Price ({currency === "MYR" ? "RM" : "$"})
+                Price ({getCurrencyMeta(currency).symbol.trim()})
               </label>
               <input
                 id="plan-price"
@@ -413,8 +415,11 @@ export function AddPlan({
                 onChange={(e) => setCurrency(e.target.value as Currency)}
                 className="min-h-[48px] w-full rounded-[var(--radius-control)] border border-[var(--color-border)] bg-[var(--color-surface)] px-3 text-sm font-medium text-[var(--color-text)] focus:border-[var(--color-accent)] focus:outline-none"
               >
-                <option value="USD">USD ($)</option>
-                <option value="MYR">MYR (RM)</option>
+                {CURRENCIES.map((item) => (
+                  <option key={item.code} value={item.code}>
+                    {item.label}
+                  </option>
+                ))}
               </select>
             </div>
           </div>

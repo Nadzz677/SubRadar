@@ -8,7 +8,7 @@ use crate::models::{
     BackupPayload, BillingCycle, Currency, Plan, PlanStatus, ThemeMode, UpsertPlanInput,
 };
 
-pub const CURRENT_SCHEMA_VERSION: u32 = 2;
+pub const CURRENT_SCHEMA_VERSION: u32 = 3;
 pub const MAX_BACKUP_PLANS: usize = 500;
 pub const MAX_BACKUP_ALERTS: usize = 2000;
 
@@ -142,6 +142,72 @@ pub fn run_migrations(conn: &Connection) -> Result<(), String> {
 
         tx.commit()
             .map_err(|e| format!("Failed to commit migration v2: {e}"))?;
+    }
+
+    if applied_version < 3 {
+        // Defer foreign key checks while rebuilding plans to widen the currency constraint.
+        conn.execute_batch("PRAGMA foreign_keys = OFF;")
+            .map_err(|e| format!("Failed to pause foreign keys for migration v3: {e}"))?;
+
+        let tx_result = (|| -> Result<(), String> {
+            let tx = conn
+                .unchecked_transaction()
+                .map_err(|e| format!("Failed to start migration v3: {e}"))?;
+
+            tx.execute_batch(
+                "CREATE TABLE IF NOT EXISTS plans_v3 (
+                    id TEXT PRIMARY KEY,
+                    name TEXT NOT NULL,
+                    price_cents INTEGER NOT NULL CHECK (price_cents >= 0),
+                    currency TEXT NOT NULL CHECK (currency IN ('USD','MYR','EUR','GBP','SGD','AUD','CAD','JPY','KRW','INR','IDR','PHP','THB')),
+                    billing_cycle TEXT NOT NULL CHECK (billing_cycle IN ('monthly', 'yearly')),
+                    status TEXT NOT NULL CHECK (status IN ('trial', 'active', 'canceled')),
+                    next_charge_date TEXT NOT NULL,
+                    reminder_offset_days INTEGER NOT NULL DEFAULT 2 CHECK (reminder_offset_days >= 0),
+                    reminder_enabled INTEGER NOT NULL DEFAULT 1 CHECK (reminder_enabled IN (0, 1)),
+                    cancel_url TEXT,
+                    logo_data TEXT,
+                    notes TEXT NOT NULL DEFAULT '',
+                    created_at TEXT NOT NULL DEFAULT (datetime('now')),
+                    updated_at TEXT NOT NULL DEFAULT (datetime('now'))
+                );
+
+                INSERT INTO plans_v3 SELECT * FROM plans;
+                DROP TABLE plans;
+                ALTER TABLE plans_v3 RENAME TO plans;
+                CREATE INDEX IF NOT EXISTS idx_plans_next_charge ON plans (next_charge_date);
+
+                CREATE TABLE IF NOT EXISTS app_settings_v3 (
+                    id INTEGER PRIMARY KEY CHECK (id = 1),
+                    currency TEXT NOT NULL DEFAULT 'USD' CHECK (currency IN ('USD','MYR','EUR','GBP','SGD','AUD','CAD','JPY','KRW','INR','IDR','PHP','THB')),
+                    theme TEXT NOT NULL DEFAULT 'light' CHECK (theme IN ('light', 'dark')),
+                    default_reminder_offset_days INTEGER NOT NULL DEFAULT 2 CHECK (default_reminder_offset_days >= 0),
+                    reminders_enabled INTEGER NOT NULL DEFAULT 1 CHECK (reminders_enabled IN (0, 1)),
+                    watch_ending_trials INTEGER NOT NULL DEFAULT 1 CHECK (watch_ending_trials IN (0, 1)),
+                    onboarding_completed INTEGER NOT NULL DEFAULT 0 CHECK (onboarding_completed IN (0, 1))
+                );
+
+                INSERT INTO app_settings_v3 SELECT * FROM app_settings;
+                DROP TABLE app_settings;
+                ALTER TABLE app_settings_v3 RENAME TO app_settings;
+                INSERT OR IGNORE INTO app_settings (id) VALUES (1);",
+            )
+            .map_err(|e| format!("Failed to run migration v3: {e}"))?;
+
+            tx.execute(
+                "INSERT INTO schema_migrations (version) VALUES (?1)",
+                params![3u32],
+            )
+            .map_err(|e| format!("Failed to record migration v3: {e}"))?;
+
+            tx.commit()
+                .map_err(|e| format!("Failed to commit migration v3: {e}"))?;
+
+            Ok(())
+        })();
+
+        let _ = conn.execute_batch("PRAGMA foreign_keys = ON;");
+        tx_result?;
     }
 
     Ok(())

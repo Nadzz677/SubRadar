@@ -1,11 +1,12 @@
-import { useState } from "react";
-import { Bell, Check, Clock, Mail, ShieldCheck, Sparkles } from "lucide-react";
+import { type TouchEvent, useEffect, useRef, useState } from "react";
+import { ArrowLeft, Bell, Check, Clock, Mail, ShieldCheck, Sparkles } from "lucide-react";
 import { SubRadarLogo } from "../components/SubRadarLogo";
 import { ServiceAvatar } from "../components/ServiceAvatar";
 import { ToggleSwitch } from "../components/ToggleSwitch";
 
 interface WelcomeTourProps {
   onComplete: (enableReminders: boolean) => void;
+  onRequestExit?: () => void;
 }
 
 const SLIDES = [
@@ -27,23 +28,99 @@ const SLIDES = [
   },
 ] as const;
 
-export function WelcomeTour({ onComplete }: WelcomeTourProps) {
+const SWIPE_THRESHOLD_PX = 48;
+
+export function WelcomeTour({ onComplete, onRequestExit }: WelcomeTourProps) {
   const [step, setStep] = useState(0);
+  const [direction, setDirection] = useState<"next" | "back">("next");
   const [remindersOn, setRemindersOn] = useState(true);
+  const touchStartX = useRef<number | null>(null);
   const isLast = step === SLIDES.length - 1;
   const slide = SLIDES[step];
 
+  const goToStep = (target: number) => {
+    const clamped = Math.max(0, Math.min(SLIDES.length - 1, target));
+    if (clamped === step) return;
+    setDirection(clamped > step ? "next" : "back");
+    setStep(clamped);
+  };
+
+  const handleNext = () => {
+    if (isLast) {
+      onComplete(remindersOn);
+    } else {
+      setDirection("next");
+      setStep((prev) => prev + 1);
+    }
+  };
+
+  const handleBack = () => {
+    if (step > 0) {
+      setDirection("back");
+      setStep((prev) => prev - 1);
+    } else {
+      onRequestExit?.();
+    }
+  };
+
+  useEffect(() => {
+    const onAndroidBack = () => {
+      if (step > 0) {
+        setDirection("back");
+        setStep((prev) => prev - 1);
+      } else {
+        onRequestExit?.();
+      }
+    };
+    window.addEventListener("subradar-back", onAndroidBack);
+    return () => window.removeEventListener("subradar-back", onAndroidBack);
+  }, [step, onRequestExit]);
+
+  const handleTouchStart = (event: TouchEvent<HTMLElement>) => {
+    touchStartX.current = event.touches[0]?.clientX ?? null;
+  };
+
+  const handleTouchEnd = (event: TouchEvent<HTMLElement>) => {
+    if (touchStartX.current === null) return;
+    const endX = event.changedTouches[0]?.clientX;
+    if (typeof endX !== "number") return;
+    const deltaX = endX - touchStartX.current;
+    touchStartX.current = null;
+    if (deltaX <= -SWIPE_THRESHOLD_PX && step < SLIDES.length - 1) {
+      setDirection("next");
+      setStep((prev) => prev + 1);
+    } else if (deltaX >= SWIPE_THRESHOLD_PX && step > 0) {
+      setDirection("back");
+      setStep((prev) => prev - 1);
+    }
+  };
+
+  const animClass = direction === "next" ? "tour-enter-next" : "tour-enter-back";
+
   return (
     <section
-      className="mx-auto flex min-h-screen max-w-md flex-col justify-between px-6 pb-8"
+      onTouchStart={handleTouchStart}
+      onTouchEnd={handleTouchEnd}
+      className="mx-auto flex min-h-screen max-w-md flex-col justify-between overflow-x-hidden px-6 pb-8"
       style={{
         paddingTop: "calc(20px + var(--safe-top))",
         paddingBottom: "calc(28px + var(--safe-bottom))",
       }}
     >
       <header className="flex min-h-[44px] items-center justify-between">
-        <div className="flex items-center gap-2.5">
-          <SubRadarLogo size={36} />
+        <div className="flex items-center gap-2">
+          {step > 0 ? (
+            <button
+              type="button"
+              onClick={handleBack}
+              aria-label="Previous slide"
+              className="flex h-11 w-11 -ml-2 items-center justify-center rounded-full text-[var(--color-text)] transition-colors hover:bg-[var(--color-surface-muted)]"
+            >
+              <ArrowLeft size={20} />
+            </button>
+          ) : (
+            <SubRadarLogo size={36} />
+          )}
           <span className="text-lg font-bold tracking-tight">SubRadar</span>
         </div>
         {!isLast && (
@@ -57,9 +134,12 @@ export function WelcomeTour({ onComplete }: WelcomeTourProps) {
         )}
       </header>
 
-      <div className="my-6 flex flex-1 flex-col items-center justify-center">
+      <div
+        key={`visual-${step}`}
+        className={`${animClass} my-6 flex flex-1 flex-col items-center justify-center`}
+      >
         {step === 0 && (
-          <div className="relative flex w-full max-w-[320px] flex-col items-center py-6">
+          <div className="tour-float relative flex w-full max-w-[320px] flex-col items-center py-6">
             <div
               className="absolute inset-x-4 top-2 h-48 rounded-full bg-[var(--color-accent-soft)] opacity-70"
               aria-hidden="true"
@@ -87,7 +167,7 @@ export function WelcomeTour({ onComplete }: WelcomeTourProps) {
         )}
 
         {step === 1 && (
-          <div className="relative flex w-full max-w-[320px] flex-col items-center gap-4 py-6">
+          <div className="tour-float relative flex w-full max-w-[320px] flex-col items-center gap-4 py-6">
             <div
               className="absolute inset-x-6 top-0 h-52 rounded-full bg-[var(--color-trial-soft)] opacity-80"
               aria-hidden="true"
@@ -122,7 +202,7 @@ export function WelcomeTour({ onComplete }: WelcomeTourProps) {
         )}
 
         {step === 2 && (
-          <div className="relative flex w-full max-w-[320px] flex-col items-center gap-3 py-4">
+          <div className="tour-float relative flex w-full max-w-[320px] flex-col items-center gap-3 py-4">
             <div className="grid w-full grid-cols-2 rounded-[var(--radius-control)] bg-[var(--color-surface-muted)] p-1 text-xs font-semibold">
               <div className="py-2 text-center text-[var(--color-text-secondary)]">
                 Manual
@@ -142,7 +222,7 @@ export function WelcomeTour({ onComplete }: WelcomeTourProps) {
               </p>
             </div>
 
-            <div className="-my-2 z-10 inline-flex items-center gap-1.5 rounded-full bg-[var(--color-accent)] px-3.5 py-1.5 text-xs font-semibold text-[var(--color-accent-contrast)] shadow-[var(--shadow-fab)]">
+            <div className="z-10 -my-2 inline-flex items-center gap-1.5 rounded-full bg-[var(--color-accent)] px-3.5 py-1.5 text-xs font-semibold text-[var(--color-accent-contrast)] shadow-[var(--shadow-fab)]">
               <Sparkles size={13} />
               Auto-filled
             </div>
@@ -161,7 +241,7 @@ export function WelcomeTour({ onComplete }: WelcomeTourProps) {
         )}
 
         {step === 3 && (
-          <div className="w-full max-w-[320px] rounded-[var(--radius-card)] border border-[var(--color-border)] bg-[var(--color-surface)] p-5 shadow-[var(--shadow-card)]">
+          <div className="tour-float w-full max-w-[320px] rounded-[var(--radius-card)] border border-[var(--color-border)] bg-[var(--color-surface)] p-5 shadow-[var(--shadow-card)]">
             <div className="mb-4 flex justify-center">
               <div className="flex h-14 w-14 items-center justify-center rounded-full bg-[var(--color-success-soft)] text-[var(--color-success)]">
                 <ShieldCheck size={28} strokeWidth={1.9} />
@@ -195,7 +275,7 @@ export function WelcomeTour({ onComplete }: WelcomeTourProps) {
       </div>
 
       <div className="space-y-5 text-center">
-        <div>
+        <div key={`copy-${step}`} className="tour-text-enter">
           <h1 className="text-[28px] font-bold leading-tight tracking-tight">
             {slide.title}
           </h1>
@@ -204,27 +284,46 @@ export function WelcomeTour({ onComplete }: WelcomeTourProps) {
           </p>
         </div>
 
-        <div className="flex items-center justify-center gap-2" aria-label="Tour progress">
+        <div className="flex items-center justify-center gap-1.5" aria-label="Tour progress">
           {SLIDES.map((_, idx) => (
-            <span
+            <button
               key={idx}
-              className={`h-1.5 rounded-full transition-all ${
-                idx === step
-                  ? "w-6 bg-[var(--color-accent)]"
-                  : "w-1.5 bg-[var(--color-border)]"
-              }`}
-            />
+              type="button"
+              onClick={() => goToStep(idx)}
+              aria-label={`Go to slide ${idx + 1}`}
+              aria-current={idx === step ? "step" : undefined}
+              className="flex h-8 items-center justify-center px-1"
+            >
+              <span
+                className={`block h-1.5 rounded-full transition-all duration-300 ${
+                  idx === step
+                    ? "w-6 bg-[var(--color-accent)]"
+                    : "w-1.5 bg-[var(--color-border)]"
+                }`}
+              />
+            </button>
           ))}
         </div>
 
         <div className="space-y-2">
-          <button
-            type="button"
-            onClick={() => (isLast ? onComplete(remindersOn) : setStep((prev) => prev + 1))}
-            className="min-h-[50px] w-full rounded-[var(--radius-control)] bg-[var(--color-accent)] px-4 text-sm font-semibold text-[var(--color-accent-contrast)] shadow-[var(--shadow-card)] transition-colors hover:bg-[var(--color-accent-hover)]"
-          >
-            {isLast ? "Turn On Reminders & Start" : "Next"}
-          </button>
+          <div className="flex gap-2.5">
+            {step > 0 && (
+              <button
+                type="button"
+                onClick={handleBack}
+                className="min-h-[50px] shrink-0 rounded-[var(--radius-control)] border border-[var(--color-border)] bg-[var(--color-surface)] px-5 text-sm font-semibold text-[var(--color-text)] transition-colors hover:bg-[var(--color-surface-muted)]"
+              >
+                Back
+              </button>
+            )}
+            <button
+              type="button"
+              onClick={handleNext}
+              className="min-h-[50px] flex-1 rounded-[var(--radius-control)] bg-[var(--color-accent)] px-4 text-sm font-semibold text-[var(--color-accent-contrast)] shadow-[var(--shadow-card)] transition-colors hover:bg-[var(--color-accent-hover)]"
+            >
+              {isLast ? "Turn On Reminders & Start" : "Next"}
+            </button>
+          </div>
 
           {isLast && (
             <button

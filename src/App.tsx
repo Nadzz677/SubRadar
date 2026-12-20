@@ -1,5 +1,6 @@
-import { useCallback, useEffect, useState } from "react";
+import { useCallback, useEffect, useRef, useState } from "react";
 import { BottomNav } from "./components/BottomNav";
+import { ExitConfirmModal } from "./components/ExitConfirmModal";
 import {
   deletePlan as invokeDeletePlan,
   dismissAlert as invokeDismissAlert,
@@ -36,19 +37,48 @@ import {
   type AppRoute,
   type AppSettings,
   type BackupPayload,
+  type Currency,
   type ParsedReceiptDraft,
   type Plan,
   type UpsertPlanInput,
 } from "./types/subscription";
 
+declare global {
+  interface Window {
+    SubRadarAndroid?: {
+      exitApp: () => void;
+    };
+  }
+}
+
 function fallbackParseReceipt(rawText: string): ParsedReceiptDraft {
   const lower = rawText.toLowerCase();
   const warnings: string[] = [];
-  const priceMatch = rawText.match(/(RM|MYR|\$)\s*(\d+(?:\.\d{1,2})?)/i);
+  const priceMatch = rawText.match(/(RM|MYR|S\$|SGD|A\$|AUD|C\$|CAD|€|£|¥|₩|₹|Rp|₱|฿|\$)\s*(\d+(?:\.\d{1,2})?)/i);
   let priceCents: number | null = null;
-  let currency: "USD" | "MYR" | null = null;
+  let currency: Currency | null = null;
   if (priceMatch) {
-    currency = /rm|myr/i.test(priceMatch[1]) ? "MYR" : "USD";
+    const marker = priceMatch[1].toUpperCase();
+    const map: Record<string, Currency> = {
+      RM: "MYR",
+      MYR: "MYR",
+      S$: "SGD",
+      SGD: "SGD",
+      A$: "AUD",
+      AUD: "AUD",
+      C$: "CAD",
+      CAD: "CAD",
+      "€": "EUR",
+      "£": "GBP",
+      "¥": "JPY",
+      "₩": "KRW",
+      "₹": "INR",
+      RP: "IDR",
+      "₱": "PHP",
+      "฿": "THB",
+      $: "USD",
+    };
+    currency = map[marker] ?? "USD";
     const [whole, frac = ""] = priceMatch[2].split(".");
     priceCents = Number.parseInt(whole, 10) * 100 + Number.parseInt(frac.padEnd(2, "0"), 10);
   }
@@ -77,7 +107,9 @@ export function App() {
   const [alertHistory, setAlertHistory] = useState<AlertHistoryEntry[]>([]);
   const [selectedPlanId, setSelectedPlanId] = useState<string | null>(null);
   const [editingPlan, setEditingPlan] = useState<Plan | null>(null);
+  const [showExitConfirm, setShowExitConfirm] = useState(false);
   const [toast, setToast] = useState<string | null>(null);
+  const lastThemeRef = useRef(settings.theme);
 
   const showToast = useCallback((message: string) => {
     setToast(message);
@@ -89,9 +121,52 @@ export function App() {
     return () => window.clearTimeout(timer);
   }, [toast]);
 
+  // Smooth transition when toggling between Light and Dark mode.
   useEffect(() => {
-    document.documentElement.dataset.theme = settings.theme;
+    const root = document.documentElement;
+    if (lastThemeRef.current !== settings.theme) {
+      root.classList.add("theme-transitioning");
+      root.dataset.theme = settings.theme;
+      lastThemeRef.current = settings.theme;
+      const timer = window.setTimeout(() => {
+        root.classList.remove("theme-transitioning");
+      }, 360);
+      return () => window.clearTimeout(timer);
+    }
+    root.dataset.theme = settings.theme;
   }, [settings.theme]);
+
+  // Intercept Android Back button for in-app navigation and exit confirmation.
+  useEffect(() => {
+    if (route === "welcome") return;
+    const handleBack = () => {
+      if (showExitConfirm) {
+        setShowExitConfirm(false);
+        return;
+      }
+      if (route === "details") {
+        setRoute("plans");
+      } else if (route === "add") {
+        setEditingPlan(null);
+        setRoute(selectedPlanId ? "details" : "home");
+      } else if (route === "plans" || route === "alerts" || route === "settings") {
+        setRoute("home");
+      } else {
+        setShowExitConfirm(true);
+      }
+    };
+    window.addEventListener("subradar-back", handleBack);
+    return () => window.removeEventListener("subradar-back", handleBack);
+  }, [route, selectedPlanId, showExitConfirm]);
+
+  const handleExitApp = () => {
+    setShowExitConfirm(false);
+    if (window.SubRadarAndroid?.exitApp) {
+      window.SubRadarAndroid.exitApp();
+    } else {
+      window.close();
+    }
+  };
 
   const reloadAll = useCallback(async () => {
     if (!isTauriRuntime()) return;
@@ -284,7 +359,7 @@ export function App() {
       return invokeExportBackup();
     }
     return {
-      schemaVersion: 2,
+      schemaVersion: 3,
       exportedAt: new Date().toISOString(),
       settings,
       plans,
@@ -319,7 +394,15 @@ export function App() {
   if (route === "welcome") {
     return (
       <main className="min-h-screen bg-[var(--color-bg)] text-[var(--color-text)]">
-        <WelcomeTour onComplete={(enable) => void handleCompleteOnboarding(enable)} />
+        <WelcomeTour
+          onComplete={(enable) => void handleCompleteOnboarding(enable)}
+          onRequestExit={() => setShowExitConfirm(true)}
+        />
+        <ExitConfirmModal
+          open={showExitConfirm}
+          onStay={() => setShowExitConfirm(false)}
+          onExit={handleExitApp}
+        />
       </main>
     );
   }
@@ -329,10 +412,10 @@ export function App() {
       className="min-h-screen bg-[var(--color-bg)] text-[var(--color-text)]"
       style={{
         paddingTop: "var(--safe-top)",
-        paddingBottom: "calc(var(--nav-height) + 48px + var(--safe-bottom))",
+        paddingBottom: "calc(var(--nav-height) + 34px + var(--safe-bottom))",
       }}
     >
-      <main>
+      <main key={route} className="screen-enter">
         {route === "home" && (
           <Home
             plans={plans}
@@ -397,7 +480,7 @@ export function App() {
         <div
           role="status"
           className="pointer-events-none fixed inset-x-0 z-30 flex justify-center px-4"
-          style={{ bottom: "calc(var(--nav-height) + 34px + var(--safe-bottom))" }}
+          style={{ bottom: "calc(var(--nav-height) + 24px + var(--safe-bottom))" }}
         >
           <div className="rounded-full bg-[var(--color-text)] px-4 py-2 text-xs font-semibold text-[var(--color-bg)] shadow-lg">
             {toast}
@@ -409,6 +492,12 @@ export function App() {
         activeRoute={route}
         onNavigate={handleNavigate}
         pendingAlertCount={pendingAlertCount}
+      />
+
+      <ExitConfirmModal
+        open={showExitConfirm}
+        onStay={() => setShowExitConfirm(false)}
+        onExit={handleExitApp}
       />
     </div>
   );

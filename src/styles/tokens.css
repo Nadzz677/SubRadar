@@ -39,7 +39,7 @@
   --shadow-fab: 0 8px 20px rgba(30, 64, 175, 0.30);
 
   /* Layout metrics */
-  --nav-height: 68px;
+  --nav-height: 62px;
   --safe-bottom: env(safe-area-inset-bottom, 0px);
   --safe-top: env(safe-area-inset-top, 0px);
 
@@ -121,5 +121,129 @@
   select,
   textarea {
     font-family: inherit;
+  }
+}
+
+/* Smooth display mode (Light <-> Dark) transitions */
+.theme-transitioning,
+.theme-transitioning *,
+.theme-transitioning *::before,
+.theme-transitioning *::after {
+  transition-property: background-color, border-color, color, fill, stroke, box-shadow !important;
+  transition-duration: 320ms !important;
+  transition-timing-function: cubic-bezier(0.22, 1, 0.36, 1) !important;
+}
+
+/* Welcome Tour directional slide animations */
+@keyframes tourSlideInNext {
+  from {
+    opacity: 0;
+    transform: translate3d(32px, 0, 0) scale(0.98);
+  }
+  to {
+    opacity: 1;
+    transform: translate3d(0, 0, 0) scale(1);
+  }
+}
+
+@keyframes tourSlideInBack {
+  from {
+    opacity: 0;
+    transform: translate3d(-32px, 0, 0) scale(0.98);
+  }
+  to {
+    opacity: 1;
+    transform: translate3d(0, 0, 0) scale(1);
+  }
+}
+
+@keyframes tourTextRise {
+  from {
+    opacity: 0;
+    transform: translate3d(0, 12px, 0);
+  }
+  to {
+    opacity: 1;
+    transform: translate3d(0, 0, 0);
+  }
+}
+
+@keyframes tourGentleFloat {
+  0%, 100% {
+    transform: translate3d(0, 0, 0);
+  }
+  50% {
+    transform: translate3d(0, -6px, 0);
+  }
+}
+
+.tour-enter-next {
+  animation: tourSlideInNext 360ms cubic-bezier(0.22, 1, 0.36, 1) both;
+}
+
+.tour-enter-back {
+  animation: tourSlideInBack 360ms cubic-bezier(0.22, 1, 0.36, 1) both;
+}
+
+.tour-text-enter {
+  animation: tourTextRise 380ms cubic-bezier(0.22, 1, 0.36, 1) 50ms both;
+}
+
+.tour-float {
+  animation: tourGentleFloat 4.2s ease-in-out infinite;
+}
+
+/* Screen & modal subtle transitions */
+@keyframes screenFadeIn {
+  from {
+    opacity: 0;
+    transform: translate3d(0, 6px, 0);
+  }
+  to {
+    opacity: 1;
+    transform: translate3d(0, 0, 0);
+  }
+}
+
+@keyframes modalBackdropIn {
+  from { opacity: 0; }
+  to { opacity: 1; }
+}
+
+@keyframes modalCardIn {
+  from {
+    opacity: 0;
+    transform: translate3d(0, 14px, 0) scale(0.96);
+  }
+  to {
+    opacity: 1;
+    transform: translate3d(0, 0, 0) scale(1);
+  }
+}
+
+.screen-enter {
+  animation: screenFadeIn 220ms cubic-bezier(0.22, 1, 0.36, 1) both;
+}
+
+.modal-backdrop-enter {
+  animation: modalBackdropIn 180ms ease-out both;
+}
+
+.modal-card-enter {
+  animation: modalCardIn 240ms cubic-bezier(0.22, 1, 0.36, 1) both;
+}
+
+@media (prefers-reduced-motion: reduce) {
+  .theme-transitioning,
+  .theme-transitioning *,
+  .tour-enter-next,
+  .tour-enter-back,
+  .tour-text-enter,
+  .tour-float,
+  .screen-enter,
+  .modal-backdrop-enter,
+  .modal-card-enter {
+    animation: none !important;
+    transition: none !important;
   }
 }

@@ -6,13 +6,15 @@ import {
   ExternalLink,
   Upload,
 } from "lucide-react";
+import { GitHubIcon, GoogleIcon } from "../components/BrandIcons";
 import { ToggleSwitch } from "../components/ToggleSwitch";
 import { openSafeHttpsUrl } from "../lib/links";
-import type {
-  AppSettings,
-  BackupPayload,
-  Currency,
-  ThemeMode,
+import {
+  CURRENCIES,
+  type AppSettings,
+  type BackupPayload,
+  type Currency,
+  type ThemeMode,
 } from "../types/subscription";
 
 const OFFSET_PRESETS = [
@@ -235,8 +237,11 @@ export function Settings({
               onChange={(e) => void patch({ currency: e.target.value as Currency })}
               className="min-h-[40px] rounded-xl bg-[var(--color-surface-muted)] px-3 text-sm font-semibold text-[var(--color-text)] focus:outline-none"
             >
-              <option value="USD">USD ($)</option>
-              <option value="MYR">MYR (RM)</option>
+              {CURRENCIES.map((item) => (
+                <option key={item.code} value={item.code}>
+                  {item.label}
+                </option>
+              ))}
             </select>
           </div>
 
@@ -271,8 +276,8 @@ export function Settings({
         <div className="divide-y divide-[var(--color-border)] rounded-[var(--radius-card)] border border-[var(--color-border)] bg-[var(--color-surface)] shadow-[var(--shadow-card)]">
           <div className="space-y-1.5 p-4">
             <div className="flex items-center gap-3">
-              <div className="flex h-10 w-10 shrink-0 items-center justify-center rounded-xl bg-[var(--color-surface-muted)] text-sm font-bold text-[var(--color-text)]">
-                G
+              <div className="flex h-10 w-10 shrink-0 items-center justify-center rounded-xl border border-[var(--color-border)] bg-[var(--color-bg)]">
+                <GoogleIcon size={20} />
               </div>
               <div className="min-w-0 flex-1">
                 <p className="text-sm font-semibold">Google Account</p>
@@ -428,7 +433,10 @@ export function Settings({
                   onClick={handleOpenGitHub}
                   className="flex min-h-[46px] w-full items-center justify-between rounded-[var(--radius-control)] bg-[var(--color-surface-muted)] px-3.5 text-sm font-semibold text-[var(--color-accent)]"
                 >
-                  <span>github.com/Nadzz677</span>
+                  <span className="flex items-center gap-2">
+                    <GitHubIcon size={18} />
+                    github.com/Nadzz677
+                  </span>
                   <ExternalLink size={16} />
                 </button>
               </div>

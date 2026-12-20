@@ -10,6 +10,17 @@ static ID_COUNTER: AtomicU64 = AtomicU64::new(1);
 pub enum Currency {
     Usd,
     Myr,
+    Eur,
+    Gbp,
+    Sgd,
+    Aud,
+    Cad,
+    Jpy,
+    Krw,
+    Inr,
+    Idr,
+    Php,
+    Thb,
 }
 
 impl Currency {
@@ -17,12 +28,34 @@ impl Currency {
         match self {
             Currency::Usd => "USD",
             Currency::Myr => "MYR",
+            Currency::Eur => "EUR",
+            Currency::Gbp => "GBP",
+            Currency::Sgd => "SGD",
+            Currency::Aud => "AUD",
+            Currency::Cad => "CAD",
+            Currency::Jpy => "JPY",
+            Currency::Krw => "KRW",
+            Currency::Inr => "INR",
+            Currency::Idr => "IDR",
+            Currency::Php => "PHP",
+            Currency::Thb => "THB",
         }
     }
 
     pub fn from_db(value: &str) -> Self {
         match value {
             "MYR" => Currency::Myr,
+            "EUR" => Currency::Eur,
+            "GBP" => Currency::Gbp,
+            "SGD" => Currency::Sgd,
+            "AUD" => Currency::Aud,
+            "CAD" => Currency::Cad,
+            "JPY" => Currency::Jpy,
+            "KRW" => Currency::Krw,
+            "INR" => Currency::Inr,
+            "IDR" => Currency::Idr,
+            "PHP" => Currency::Php,
+            "THB" => Currency::Thb,
             _ => Currency::Usd,
         }
     }
@@ -105,7 +138,7 @@ impl ThemeMode {
 pub struct Plan {
     pub id: String,
     pub name: String,
-    /// Money stored as integer cents (e.g., 1099 = $10.99). Zero floating-point math.
+    /// Money stored as integer cents (1/100 unit). Zero floating-point math.
     pub price_cents: i64,
     pub currency: Currency,
     pub billing_cycle: BillingCycle,
@@ -203,7 +236,7 @@ pub const MAX_NAME_LEN: usize = 80;
 pub const MAX_NOTES_LEN: usize = 1000;
 pub const MAX_LOGO_DATA_LEN: usize = 720_000;
 pub const MAX_REMINDER_OFFSET_DAYS: i32 = 365;
-pub const MAX_PRICE_CENTS: i64 = 100_000_000; // $1,000,000.00 safety cap
+pub const MAX_PRICE_CENTS: i64 = 10_000_000_000; // accommodates high-unit currencies safely
 
 pub fn generate_id(prefix: &str) -> String {
     let nanos = SystemTime::now()
@@ -272,7 +305,7 @@ pub fn validate_plan_fields(
         return Err("Service name must be 80 characters or fewer.".to_string());
     }
     if !(0..=MAX_PRICE_CENTS).contains(&price_cents) {
-        return Err("Price must be between 0.00 and 1,000,000.00.".to_string());
+        return Err("Price is out of range.".to_string());
     }
     if !(0..=MAX_REMINDER_OFFSET_DAYS).contains(&reminder_offset_days) {
         return Err("Reminder timing must be between 0 and 365 days.".to_string());
@@ -419,5 +452,15 @@ mod tests {
         assert_eq!(shift_iso_date("2024-03-01", -1).unwrap(), "2024-02-29");
         assert_eq!(shift_iso_date("2026-03-01", -1).unwrap(), "2026-02-28");
         assert_eq!(shift_iso_date("2026-12-31", 1).unwrap(), "2027-01-01");
+    }
+
+    #[test]
+    fn round_trips_all_currencies() {
+        for code in [
+            "USD", "MYR", "EUR", "GBP", "SGD", "AUD", "CAD", "JPY", "KRW", "INR", "IDR", "PHP",
+            "THB",
+        ] {
+            assert_eq!(Currency::from_db(code).as_str(), code);
+        }
     }
 }

@@ -16,7 +16,7 @@ export function BottomNav({
     activeRoute === route || (route === "plans" && activeRoute === "details");
 
   const itemClass = (route: AppRoute) =>
-    `relative flex min-h-[44px] flex-1 flex-col items-center justify-center gap-1 py-1.5 text-[11px] font-medium transition-colors ${
+    `relative flex min-h-[44px] flex-1 flex-col items-center justify-center gap-0.5 py-1 text-[11px] font-medium transition-colors ${
       isSelected(route)
         ? "text-[var(--color-accent)]"
         : "text-[var(--color-text-secondary)]"
@@ -24,8 +24,8 @@ export function BottomNav({
 
   return (
     <div
-      className="pointer-events-none fixed inset-x-0 bottom-0 z-20 flex justify-center px-4"
-      style={{ paddingBottom: "calc(12px + var(--safe-bottom))" }}
+      className="pointer-events-none fixed inset-x-0 bottom-0 z-20 flex justify-center px-3.5"
+      style={{ paddingBottom: "calc(2px + var(--safe-bottom))" }}
     >
       <nav
         aria-label="Main navigation"
@@ -52,14 +52,14 @@ export function BottomNav({
           <span>Plans</span>
         </button>
 
-        <div className="flex w-[72px] shrink-0 items-center justify-center">
+        <div className="flex w-[70px] shrink-0 items-center justify-center">
           <button
             type="button"
             aria-label="Add a plan"
             onClick={() => onNavigate("add")}
-            className="flex h-16 w-16 -translate-y-4 flex-col items-center justify-center rounded-full border-4 border-[var(--color-bg)] bg-[var(--color-accent)] text-[var(--color-accent-contrast)] shadow-[var(--shadow-fab)] transition-transform active:scale-95"
+            className="flex h-[60px] w-[60px] -translate-y-3 flex-col items-center justify-center rounded-full border-4 border-[var(--color-bg)] bg-[var(--color-accent)] text-[var(--color-accent-contrast)] shadow-[var(--shadow-fab)] transition-transform active:scale-95"
           >
-            <Plus size={22} strokeWidth={2.3} />
+            <Plus size={21} strokeWidth={2.3} />
             <span className="text-[10px] font-semibold leading-none">Add</span>
           </button>
         </div>

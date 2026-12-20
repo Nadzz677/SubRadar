@@ -105,10 +105,7 @@ pub fn parse_receipt_with_today(
     let mut warnings = Vec::new();
 
     let name = detect_service_name(trimmed, &lower);
-    let (price_cents, currency, euro_detected) = detect_price(&lower);
-    if euro_detected {
-        warnings.push("Euro price found — please pick USD or MYR before saving.".to_string());
-    }
+    let (price_cents, currency) = detect_price(&lower);
     let billing_cycle = detect_billing_cycle(&lower);
     let status = detect_status(&lower);
     let next_charge_date = detect_date(&lower, today);
@@ -231,31 +228,49 @@ fn parse_amount_to_cents(slice: &str) -> Option<(i64, usize)> {
     Some((total, i))
 }
 
-fn detect_price(lower: &str) -> (Option<i64>, Option<Currency>, bool) {
-    let patterns: &[(&str, Option<Currency>, bool)] = &[
-        ("rm", Some(Currency::Myr), false),
-        ("myr", Some(Currency::Myr), false),
-        ("us$", Some(Currency::Usd), false),
-        ("usd", Some(Currency::Usd), false),
-        ("$", Some(Currency::Usd), false),
-        ("€", None, true),
-        ("eur", None, true),
+fn detect_price(lower: &str) -> (Option<i64>, Option<Currency>) {
+    let patterns: &[(&str, Currency)] = &[
+        ("rm", Currency::Myr),
+        ("myr", Currency::Myr),
+        ("s$", Currency::Sgd),
+        ("sgd", Currency::Sgd),
+        ("a$", Currency::Aud),
+        ("aud", Currency::Aud),
+        ("c$", Currency::Cad),
+        ("cad", Currency::Cad),
+        ("us$", Currency::Usd),
+        ("usd", Currency::Usd),
+        ("$", Currency::Usd),
+        ("€", Currency::Eur),
+        ("eur", Currency::Eur),
+        ("£", Currency::Gbp),
+        ("gbp", Currency::Gbp),
+        ("¥", Currency::Jpy),
+        ("jpy", Currency::Jpy),
+        ("₩", Currency::Krw),
+        ("krw", Currency::Krw),
+        ("₹", Currency::Inr),
+        ("inr", Currency::Inr),
+        ("rp", Currency::Idr),
+        ("idr", Currency::Idr),
+        ("₱", Currency::Php),
+        ("php", Currency::Php),
+        ("฿", Currency::Thb),
+        ("thb", Currency::Thb),
     ];
 
     let bytes = lower.as_bytes();
-    for (marker, currency, is_euro) in patterns {
+    for (marker, currency) in patterns {
         let mut search_from = 0;
         while let Some(pos) = lower[search_from..].find(marker) {
             let abs = search_from + pos;
             let after = abs + marker.len();
-            let left_ok = *marker == "$"
-                || *marker == "€"
-                || abs == 0
-                || !bytes[abs - 1].is_ascii_alphabetic();
+            let symbol_only = matches!(*marker, "$" | "€" | "£" | "¥" | "₩" | "₹" | "₱" | "฿");
+            let left_ok = symbol_only || abs == 0 || !bytes[abs - 1].is_ascii_alphabetic();
             if left_ok && after < lower.len() {
                 if let Some((cents, _)) = parse_amount_to_cents(&lower[after..]) {
                     if cents > 0 {
-                        return (Some(cents), currency.clone(), *is_euro);
+                        return (Some(cents), Some(currency.clone()));
                     }
                 }
             }
@@ -263,7 +278,7 @@ fn detect_price(lower: &str) -> (Option<i64>, Option<Currency>, bool) {
         }
     }
 
-    (None, None, false)
+    (None, None)
 }
 
 fn detect_billing_cycle(lower: &str) -> Option<BillingCycle> {
@@ -446,7 +461,7 @@ mod tests {
     }
 
     #[test]
-    fn warns_when_euro_currency_is_found() {
+    fn parses_euro_currency_natively() {
         let draft = parse_receipt_with_today(
             "Receipt from Notion: €12.50/month, next billing 24 Jan 2027.",
             (2026, 12, 20),
@@ -454,8 +469,8 @@ mod tests {
         .expect("draft");
         assert_eq!(draft.name.as_deref(), Some("Notion"));
         assert_eq!(draft.price_cents, Some(1250));
-        assert_eq!(draft.currency, None);
+        assert_eq!(draft.currency, Some(Currency::Eur));
         assert_eq!(draft.next_charge_date.as_deref(), Some("2027-01-24"));
-        assert!(draft.warnings.iter().any(|w| w.contains("Euro")));
+        assert!(draft.warnings.is_empty());
     }
 }

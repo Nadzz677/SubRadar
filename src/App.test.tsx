@@ -15,6 +15,10 @@ describe("SubRadar money & validation helpers", () => {
     expect(formatCents(1099, "USD")).toBe("$10.99");
     expect(formatCents(4897, "USD")).toBe("$48.97");
     expect(formatCents(2990, "MYR")).toBe("RM 29.90");
+    expect(formatCents(1250, "EUR")).toBe("€12.50");
+    expect(formatCents(150000, "JPY")).toBe("¥1,500");
+    expect(formatCents(999, "GBP")).toBe("£9.99");
+    expect(formatCents(1890, "SGD")).toBe("S$18.90");
     expect(parsePriceInputToCents("$10.99")).toBe(1099);
     expect(parsePriceInputToCents("RM 29.9")).toBe(2990);
     expect(parsePriceInputToCents("120")).toBe(12000);
@@ -100,6 +104,10 @@ describe("SubRadar screens & user flows", () => {
 
     fireEvent.click(screen.getByRole("button", { name: /^dark$/i }));
     expect(document.documentElement.dataset.theme).toBe("dark");
+    expect(document.documentElement.classList.contains("theme-transitioning")).toBe(true);
+
+    const currencySelect = screen.getByLabelText("Currency") as HTMLSelectElement;
+    expect(currencySelect.options.length).toBeGreaterThanOrEqual(10);
 
     fireEvent.click(screen.getByRole("button", { name: "Replay welcome tour" }));
     expect(
@@ -109,13 +117,25 @@ describe("SubRadar screens & user flows", () => {
     expect(
       screen.getByRole("heading", { name: "Catch free trials before they charge" })
     ).toBeInTheDocument();
-    fireEvent.click(screen.getByRole("button", { name: "Next" }));
+
+    // Slide back via Back button
+    fireEvent.click(screen.getByRole("button", { name: "Back" }));
     expect(
-      screen.getByRole("heading", { name: "Add a plan in seconds" })
+      screen.getByRole("heading", { name: "Every plan in one calm place" })
     ).toBeInTheDocument();
-    fireEvent.click(screen.getByRole("button", { name: "Next" }));
+
+    // Jump via progress dot
+    fireEvent.click(screen.getByRole("button", { name: "Go to slide 4" }));
     expect(
       screen.getByRole("heading", { name: "Private on your phone" })
     ).toBeInTheDocument();
+  });
+
+  it("shows exit confirmation modal on Android back at root", () => {
+    render(<App />);
+    fireEvent(window, new CustomEvent("subradar-back"));
+    expect(screen.getByRole("dialog", { name: "Leave SubRadar?" })).toBeInTheDocument();
+    fireEvent.click(screen.getByRole("button", { name: "Stay" }));
+    expect(screen.queryByRole("dialog", { name: "Leave SubRadar?" })).not.toBeInTheDocument();
   });
 });

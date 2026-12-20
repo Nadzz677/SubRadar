@@ -1,4 +1,44 @@
-export type Currency = "USD" | "MYR";
+export type Currency =
+  | "USD"
+  | "MYR"
+  | "EUR"
+  | "GBP"
+  | "SGD"
+  | "AUD"
+  | "CAD"
+  | "JPY"
+  | "KRW"
+  | "INR"
+  | "IDR"
+  | "PHP"
+  | "THB";
+
+export interface CurrencyMeta {
+  code: Currency;
+  symbol: string;
+  label: string;
+  zeroDecimal?: boolean;
+}
+
+export const CURRENCIES: readonly CurrencyMeta[] = [
+  { code: "USD", symbol: "$", label: "USD ($)" },
+  { code: "MYR", symbol: "RM ", label: "MYR (RM)" },
+  { code: "EUR", symbol: "€", label: "EUR (€)" },
+  { code: "GBP", symbol: "£", label: "GBP (£)" },
+  { code: "SGD", symbol: "S$", label: "SGD (S$)" },
+  { code: "AUD", symbol: "A$", label: "AUD (A$)" },
+  { code: "CAD", symbol: "C$", label: "CAD (C$)" },
+  { code: "JPY", symbol: "¥", label: "JPY (¥)", zeroDecimal: true },
+  { code: "KRW", symbol: "₩", label: "KRW (₩)", zeroDecimal: true },
+  { code: "INR", symbol: "₹", label: "INR (₹)" },
+  { code: "IDR", symbol: "Rp ", label: "IDR (Rp)", zeroDecimal: true },
+  { code: "PHP", symbol: "₱", label: "PHP (₱)" },
+  { code: "THB", symbol: "฿", label: "THB (฿)" },
+] as const;
+
+export function getCurrencyMeta(code: Currency): CurrencyMeta {
+  return CURRENCIES.find((c) => c.code === code) ?? CURRENCIES[0];
+}
 
 export type BillingCycle = "monthly" | "yearly";
 
@@ -103,14 +143,22 @@ export function formatCents(priceCents: number, currency: Currency): string {
   const negative = safeCents < 0;
   const abs = Math.abs(safeCents);
   const whole = Math.floor(abs / 100);
-  const fraction = String(abs % 100).padStart(2, "0");
-  const symbol = currency === "MYR" ? "RM " : "$";
-  return `${negative ? "-" : ""}${symbol}${whole}.${fraction}`;
+  const rem = abs % 100;
+  const meta = getCurrencyMeta(currency);
+  const wholeFormatted = whole.toLocaleString("en-US");
+  if (meta.zeroDecimal && rem === 0) {
+    return `${negative ? "-" : ""}${meta.symbol}${wholeFormatted}`;
+  }
+  const fraction = String(rem).padStart(2, "0");
+  return `${negative ? "-" : ""}${meta.symbol}${wholeFormatted}.${fraction}`;
 }
 
 /** Parse a user price string (e.g., "10.99", "$10.99", "RM 29.9") into integer cents. */
 export function parsePriceInputToCents(raw: string): number | null {
-  const cleaned = raw.trim().replace(/^(RM|MYR|US\$|USD|\$)\s*/i, "").replace(/,/g, "");
+  const cleaned = raw
+    .trim()
+    .replace(/^(RM|MYR|S\$|SGD|A\$|AUD|C\$|CAD|US\$|USD|EUR|GBP|JPY|KRW|INR|IDR|Rp|PHP|THB|[$€£¥₩₹₱฿])\s*/i, "")
+    .replace(/,/g, "");
   if (!cleaned) return null;
   if (!/^\d+(\.\d{0,2})?$/.test(cleaned)) return null;
   const [wholePart, fracPart = ""] = cleaned.split(".");
@@ -118,7 +166,7 @@ export function parsePriceInputToCents(raw: string): number | null {
   if (!Number.isFinite(whole) || whole < 0) return null;
   const frac = Number.parseInt(fracPart.padEnd(2, "0"), 10);
   const total = whole * 100 + frac;
-  if (!Number.isSafeInteger(total) || total > 100_000_000) return null;
+  if (!Number.isSafeInteger(total) || total > 10_000_000_000) return null;
   return total;
 }
 

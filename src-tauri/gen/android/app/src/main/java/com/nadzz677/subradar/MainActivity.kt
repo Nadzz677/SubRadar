@@ -1,11 +1,51 @@
 package com.nadzz677.subradar
 
 import android.os.Bundle
+import android.webkit.JavascriptInterface
+import android.webkit.WebView
+import androidx.activity.OnBackPressedCallback
 import androidx.activity.enableEdgeToEdge
 
 class MainActivity : TauriActivity() {
+  override val handleBackNavigation: Boolean = false
+  private var appWebView: WebView? = null
+
+  private inner class SubRadarBridge {
+    @JavascriptInterface
+    fun exitApp() {
+      runOnUiThread {
+        finish()
+      }
+    }
+  }
+
+  override fun onWebViewCreate(webView: WebView) {
+    super.onWebViewCreate(webView)
+    appWebView = webView
+    webView.addJavascriptInterface(SubRadarBridge(), "SubRadarAndroid")
+  }
+
   override fun onCreate(savedInstanceState: Bundle?) {
     enableEdgeToEdge()
     super.onCreate(savedInstanceState)
+
+    onBackPressedDispatcher.addCallback(
+      this,
+      object : OnBackPressedCallback(true) {
+        override fun handleOnBackPressed() {
+          val webView = appWebView
+          if (webView != null) {
+            webView.post {
+              webView.evaluateJavascript(
+                "window.dispatchEvent(new CustomEvent('subradar-back'));",
+                null
+              )
+            }
+          } else {
+            finish()
+          }
+        }
+      }
+    )
   }
 }

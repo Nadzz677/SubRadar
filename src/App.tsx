@@ -31,6 +31,7 @@ import { Settings } from "./screens/Settings";
 import { WelcomeTour } from "./screens/WelcomeTour";
 import {
   addDaysToIsoDate,
+  daysUntilDate,
   DEFAULT_SETTINGS,
   getThemeOption,
   resolveThemeAttribute,
@@ -414,9 +415,18 @@ export function App() {
   };
 
   const selectedPlan = plans.find((p) => p.id === selectedPlanId) ?? null;
-  const pendingAlertCount = plans.filter(
-    (p) => p.status === "trial" && p.reminderEnabled
-  ).length;
+  const pendingAlertCount = plans.filter((plan) => {
+    if (plan.status === "canceled" || !plan.reminderEnabled) return false;
+    const scheduled = alertHistory.find(
+      (entry) => entry.planId === plan.id && entry.status === "scheduled"
+    );
+    const latest = alertHistory.find((entry) => entry.planId === plan.id);
+    if (!scheduled && latest?.status === "dismissed") return false;
+    const daysUntilCharge = daysUntilDate(plan.nextChargeDate);
+    const alertDate = addDaysToIsoDate(plan.nextChargeDate, -plan.reminderOffsetDays);
+    const daysUntilAlert = daysUntilDate(alertDate);
+    return daysUntilCharge <= 2 || daysUntilAlert <= 3;
+  }).length;
 
   if (route === "welcome") {
     return (

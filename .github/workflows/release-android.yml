@@ -1,0 +1,180 @@
+name: Release Android APK
+
+on:
+  push:
+    tags:
+      - "v*"
+
+permissions:
+  contents: write
+
+concurrency:
+  group: release-android-${{ github.ref }}
+  cancel-in-progress: false
+
+jobs:
+  build-and-release:
+    name: Build & Publish Signed Android APK
+    runs-on: ubuntu-latest
+    steps:
+      - name: Checkout repository
+        uses: actions/checkout@v4
+
+      - name: Setup Node.js
+        uses: actions/setup-node@v4
+        with:
+          node-version: 22
+          cache: npm
+
+      - name: Setup Java 17 (Temurin)
+        uses: actions/setup-java@v4
+        with:
+          distribution: temurin
+          java-version: "17"
+
+      - name: Configure Android SDK and NDK environment
+        run: |
+          set -euo pipefail
+          ANDROID_SDK_DIR="${ANDROID_HOME:-${ANDROID_SDK_ROOT:-$HOME/Android/Sdk}}"
+          if [ ! -d "$ANDROID_SDK_DIR" ]; then
+            echo "Android SDK not found at $ANDROID_SDK_DIR" >&2
+            exit 1
+          fi
+          echo "ANDROID_HOME=$ANDROID_SDK_DIR" >> "$GITHUB_ENV"
+
+          if [ -n "${ANDROID_NDK_HOME:-}" ] && [ -d "$ANDROID_NDK_HOME" ]; then
+            NDK_DIR="$ANDROID_NDK_HOME"
+          elif [ -n "${ANDROID_NDK_LATEST_HOME:-}" ] && [ -d "$ANDROID_NDK_LATEST_HOME" ]; then
+            NDK_DIR="$ANDROID_NDK_LATEST_HOME"
+          else
+            NDK_LATEST="$(ls -1 "$ANDROID_SDK_DIR/ndk" | sort -V | tail -n 1)"
+            NDK_DIR="$ANDROID_SDK_DIR/ndk/$NDK_LATEST"
+          fi
+
+          if [ ! -d "$NDK_DIR" ]; then
+            echo "Android NDK not found under $ANDROID_SDK_DIR/ndk" >&2
+            exit 1
+          fi
+          echo "NDK_HOME=$NDK_DIR" >> "$GITHUB_ENV"
+          echo "Using ANDROID_HOME=$ANDROID_SDK_DIR"
+          echo "Using NDK_HOME=$NDK_DIR"
+
+      - name: Setup Rust stable toolchain with Android targets
+        run: |
+          set -euo pipefail
+          rustup toolchain install stable --profile minimal
+          rustup default stable
+          rustup target add \
+            aarch64-linux-android \
+            armv7-linux-androideabi \
+            i686-linux-android \
+            x86_64-linux-android
+          rustc --version
+          cargo --version
+
+      - name: Cache Cargo registry and build artifacts
+        uses: actions/cache@v4
+        with:
+          path: |
+            ~/.cargo/registry/index/
+            ~/.cargo/registry/cache/
+            ~/.cargo/git/db/
+            src-tauri/target/
+          key: cargo-android-${{ runner.os }}-${{ hashFiles('src-tauri/Cargo.lock') }}
+          restore-keys: |
+            cargo-android-${{ runner.os }}-
+
+      - name: Cache Gradle packages and wrapper
+        uses: actions/cache@v4
+        with:
+          path: |
+            ~/.gradle/caches
+            ~/.gradle/wrapper
+          key: gradle-${{ runner.os }}-${{ hashFiles('src-tauri/gen/android/**/*.gradle*', 'src-tauri/gen/android/gradle/wrapper/gradle-wrapper.properties') }}
+          restore-keys: |
+            gradle-${{ runner.os }}-
+
+      - name: Install frontend dependencies
+        run: npm ci
+
+      - name: Configure Android signing credentials
+        env:
+          ANDROID_KEY_BASE64: ${{ secrets.ANDROID_KEY_BASE64 }}
+          ANDROID_KEY_ALIAS: ${{ secrets.ANDROID_KEY_ALIAS }}
+          ANDROID_KEY_PASSWORD: ${{ secrets.ANDROID_KEY_PASSWORD }}
+        run: |
+          set -euo pipefail
+          if [ -z "$ANDROID_KEY_BASE64" ] || [ -z "$ANDROID_KEY_ALIAS" ] || [ -z "$ANDROID_KEY_PASSWORD" ]; then
+            echo "Missing required secrets: ANDROID_KEY_BASE64, ANDROID_KEY_ALIAS, ANDROID_KEY_PASSWORD" >&2
+            exit 1
+          fi
+
+          ANDROID_DIR="src-tauri/gen/android"
+          if [ ! -d "$ANDROID_DIR" ]; then
+            echo "Android project directory not found: $ANDROID_DIR" >&2
+            exit 1
+          fi
+
+          KEYSTORE_PATH="$RUNNER_TEMP/upload-keystore.jks"
+          printf '%s' "$ANDROID_KEY_BASE64" | tr -d '[:space:]' | base64 --decode > "$KEYSTORE_PATH"
+          chmod 600 "$KEYSTORE_PATH"
+
+          PROPERTIES_PATH="$ANDROID_DIR/keystore.properties"
+          umask 077
+          {
+            printf 'keyAlias=%s\n' "$ANDROID_KEY_ALIAS"
+            printf 'password=%s\n' "$ANDROID_KEY_PASSWORD"
+            printf 'storeFile=%s\n' "$KEYSTORE_PATH"
+          } > "$PROPERTIES_PATH"
+          chmod 600 "$PROPERTIES_PATH"
+
+      - name: Build signed release APK
+        run: npx tauri android build --apk --ci
+
+      - name: Remove temporary signing credentials
+        if: always()
+        run: |
+          rm -f "$RUNNER_TEMP/upload-keystore.jks" "src-tauri/gen/android/keystore.properties"
+
+      - name: Collect release APKs
+        id: collect
+        run: |
+          set -euo pipefail
+          APK_OUT_DIR="$RUNNER_TEMP/release-apks"
+          mkdir -p "$APK_OUT_DIR"
+          mapfile -d '' APKS < <(find src-tauri/gen/android/app/build/outputs/apk -type f -name "*-release.apk" -print0)
+          if [ "${#APKS[@]}" -eq 0 ]; then
+            echo "No signed release APK found in src-tauri/gen/android/app/build/outputs/apk" >&2
+            exit 1
+          fi
+          for apk in "${APKS[@]}"; do
+            cp -- "$apk" "$APK_OUT_DIR/"
+          done
+          ls -lh "$APK_OUT_DIR"
+          echo "apk_dir=$APK_OUT_DIR" >> "$GITHUB_OUTPUT"
+
+      - name: Upload APK workflow artifact
+        uses: actions/upload-artifact@v4
+        with:
+          name: subradar-android-${{ github.ref_name }}
+          path: ${{ steps.collect.outputs.apk_dir }}/*.apk
+          if-no-files-found: error
+
+      - name: Create GitHub Release and attach APK
+        env:
+          GH_TOKEN: ${{ github.token }}
+          TAG_NAME: ${{ github.ref_name }}
+          APK_DIR: ${{ steps.collect.outputs.apk_dir }}
+        run: |
+          set -euo pipefail
+          shopt -s nullglob
+          APKS=("$APK_DIR"/*.apk)
+          if [ "${#APKS[@]}" -eq 0 ]; then
+            echo "No APKs available to publish." >&2
+            exit 1
+          fi
+          if gh release view "$TAG_NAME" >/dev/null 2>&1; then
+            gh release upload "$TAG_NAME" "${APKS[@]}" --clobber
+          else
+            gh release create "$TAG_NAME" "${APKS[@]}" --generate-notes --title "$TAG_NAME"
+          fi

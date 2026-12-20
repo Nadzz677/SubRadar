@@ -1,11 +1,19 @@
 import { invoke } from "@tauri-apps/api/core";
 import type {
+  AlertHistoryEntry,
   AppSettings,
   BackupPayload,
   ParsedReceiptDraft,
   Plan,
   UpsertPlanInput,
 } from "../types/subscription";
+
+export function isTauriRuntime(): boolean {
+  return (
+    typeof window !== "undefined" &&
+    ("__TAURI_INTERNALS__" in window || "__TAURI__" in window)
+  );
+}
 
 export function getPlans(): Promise<Plan[]> {
   return invoke<Plan[]>("get_plans");
@@ -33,6 +41,14 @@ export function getSettings(): Promise<AppSettings> {
 
 export function updateSettings(settings: AppSettings): Promise<AppSettings> {
   return invoke<AppSettings>("update_settings", { settings });
+}
+
+export function getAlertHistory(): Promise<AlertHistoryEntry[]> {
+  return invoke<AlertHistoryEntry[]>("get_alert_history");
+}
+
+export function dismissAlert(id: string): Promise<void> {
+  return invoke<void>("dismiss_alert", { id });
 }
 
 export function exportBackup(): Promise<BackupPayload> {

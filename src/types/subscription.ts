@@ -21,7 +21,7 @@ export interface Plan {
   reminderEnabled: boolean;
   /** Optional https:// URL to the service's cancel page. */
   cancelUrl: string | null;
-  /** Optional local image data URL or bundled asset path. */
+  /** Optional local image data URL (PNG, JPEG, WebP). */
   logoData: string | null;
   notes: string;
   createdAt: string;
@@ -58,7 +58,7 @@ export interface AlertHistoryEntry {
   planName: string;
   scheduledFor: string;
   sentAt: string | null;
-  status: "scheduled" | "sent" | "canceled";
+  status: "scheduled" | "sent" | "canceled" | "dismissed";
 }
 
 export interface ParsedReceiptDraft {
@@ -88,6 +88,15 @@ export type AppRoute =
   | "alerts"
   | "settings";
 
+export const DEFAULT_SETTINGS: AppSettings = {
+  currency: "USD",
+  theme: "light",
+  defaultReminderOffsetDays: 2,
+  remindersEnabled: true,
+  watchEndingTrials: true,
+  onboardingCompleted: false,
+};
+
 /** Format integer cents into a display string without floating-point math. */
 export function formatCents(priceCents: number, currency: Currency): string {
   const safeCents = Math.trunc(priceCents);
@@ -97,4 +106,151 @@ export function formatCents(priceCents: number, currency: Currency): string {
   const fraction = String(abs % 100).padStart(2, "0");
   const symbol = currency === "MYR" ? "RM " : "$";
   return `${negative ? "-" : ""}${symbol}${whole}.${fraction}`;
+}
+
+/** Parse a user price string (e.g., "10.99", "$10.99", "RM 29.9") into integer cents. */
+export function parsePriceInputToCents(raw: string): number | null {
+  const cleaned = raw.trim().replace(/^(RM|MYR|US\$|USD|\$)\s*/i, "").replace(/,/g, "");
+  if (!cleaned) return null;
+  if (!/^\d+(\.\d{0,2})?$/.test(cleaned)) return null;
+  const [wholePart, fracPart = ""] = cleaned.split(".");
+  const whole = Number.parseInt(wholePart, 10);
+  if (!Number.isFinite(whole) || whole < 0) return null;
+  const frac = Number.parseInt(fracPart.padEnd(2, "0"), 10);
+  const total = whole * 100 + frac;
+  if (!Number.isSafeInteger(total) || total > 100_000_000) return null;
+  return total;
+}
+
+/** Monthly equivalent in integer cents using integer rounding (no floating-point math). */
+export function monthlyEquivalentCents(priceCents: number, cycle: BillingCycle): number {
+  const safe = Math.max(0, Math.trunc(priceCents));
+  if (cycle === "monthly") return safe;
+  return Math.floor((safe + 6) / 12);
+}
+
+/** Yearly equivalent in integer cents using integer math. */
+export function yearlyEquivalentCents(priceCents: number, cycle: BillingCycle): number {
+  const safe = Math.max(0, Math.trunc(priceCents));
+  return cycle === "yearly" ? safe : safe * 12;
+}
+
+/** Format total monthly cents from active plans matching the selected currency. */
+export function calculateSpendingTotals(plans: Plan[], displayCurrency: Currency): {
+  monthlyCents: number;
+  yearlyCents: number;
+  activeCount: number;
+  endingSoonTrialsCount: number;
+  otherCurrencyCount: number;
+} {
+  let monthlyCents = 0;
+  let activeCount = 0;
+  let endingSoonTrialsCount = 0;
+  let otherCurrencyCount = 0;
+
+  for (const plan of plans) {
+    if (plan.status === "canceled") continue;
+    if (plan.status === "trial") {
+      const days = daysUntilDate(plan.nextChargeDate);
+      if (days <= 7) {
+        endingSoonTrialsCount += 1;
+      }
+      continue;
+    }
+    activeCount += 1;
+    if (plan.currency === displayCurrency) {
+      monthlyCents += monthlyEquivalentCents(plan.priceCents, plan.billingCycle);
+    } else {
+      otherCurrencyCount += 1;
+    }
+  }
+
+  return {
+    monthlyCents,
+    yearlyCents: monthlyCents * 12,
+    activeCount,
+    endingSoonTrialsCount,
+    otherCurrencyCount,
+  };
+}
+
+export function validateHttpsUrl(raw: string): string | null {
+  const trimmed = raw.trim();
+  if (!trimmed) return null;
+  if (trimmed.length > 2048) return "Cancel link is too long.";
+  if (!trimmed.startsWith("https://")) return "Cancel link must start with https://.";
+  if (/\s/.test(trimmed)) return "Cancel link cannot contain spaces.";
+  try {
+    const parsed = new URL(trimmed);
+    if (parsed.protocol !== "https:" || !parsed.hostname.includes(".")) {
+      return "Please enter a valid https:// web address.";
+    }
+  } catch {
+    return "Please enter a valid https:// web address.";
+  }
+  return null;
+}
+
+export function todayIsoLocal(now: Date = new Date()): string {
+  const year = now.getFullYear();
+  const month = String(now.getMonth() + 1).padStart(2, "0");
+  const day = String(now.getDate()).padStart(2, "0");
+  return `${year}-${month}-${day}`;
+}
+
+export function parseIsoLocalDate(isoDate: string): Date {
+  const [y, m, d] = isoDate.split("-").map((part) => Number.parseInt(part, 10));
+  return new Date(y || 2026, (m || 1) - 1, d || 1, 9, 0, 0, 0);
+}
+
+export function addDaysToIsoDate(isoDate: string, deltaDays: number): string {
+  const date = parseIsoLocalDate(isoDate);
+  date.setDate(date.getDate() + deltaDays);
+  return todayIsoLocal(date);
+}
+
+export function daysUntilDate(isoDate: string, now: Date = new Date()): number {
+  const todayStart = new Date(now.getFullYear(), now.getMonth(), now.getDate()).getTime();
+  const targetStart = new Date(
+    parseIsoLocalDate(isoDate).getFullYear(),
+    parseIsoLocalDate(isoDate).getMonth(),
+    parseIsoLocalDate(isoDate).getDate()
+  ).getTime();
+  return Math.round((targetStart - todayStart) / 86_400_000);
+}
+
+export function formatTimeLeft(isoDate: string, now: Date = new Date()): string {
+  const target = parseIsoLocalDate(isoDate);
+  target.setHours(23, 59, 0, 0);
+  const diffMs = target.getTime() - now.getTime();
+  if (diffMs <= 0) return "Ends today";
+  const hours = Math.ceil(diffMs / 3_600_000);
+  if (hours < 48) return `${hours}h left`;
+  const days = Math.ceil(hours / 24);
+  return `${days}d left`;
+}
+
+export function formatShortDate(isoDate: string): string {
+  const date = parseIsoLocalDate(isoDate);
+  return date.toLocaleDateString("en-US", { month: "short", day: "numeric" });
+}
+
+export function formatFullDate(isoDate: string): string {
+  const date = parseIsoLocalDate(isoDate);
+  return date.toLocaleDateString("en-US", { month: "short", day: "numeric", year: "numeric" });
+}
+
+export function reminderOffsetLabel(offsetDays: number): string {
+  const safe = Math.max(0, Math.trunc(offsetDays));
+  if (safe === 0) return "Same day";
+  if (safe === 1) return "1 day before";
+  if (safe === 7) return "1 week before";
+  return `${safe} days before`;
+}
+
+export function centsToInputValue(priceCents: number): string {
+  const safe = Math.max(0, Math.trunc(priceCents));
+  const whole = Math.floor(safe / 100);
+  const frac = String(safe % 100).padStart(2, "0");
+  return `${whole}.${frac}`;
 }

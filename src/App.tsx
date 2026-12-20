@@ -1,5 +1,26 @@
-import { useEffect, useState } from "react";
+import { useCallback, useEffect, useState } from "react";
 import { BottomNav } from "./components/BottomNav";
+import {
+  deletePlan as invokeDeletePlan,
+  dismissAlert as invokeDismissAlert,
+  exportBackup as invokeExportBackup,
+  getAlertHistory,
+  getPlans,
+  getSettings,
+  importBackup as invokeImportBackup,
+  isTauriRuntime,
+  markCanceled as invokeMarkCanceled,
+  parseReceiptEmail as invokeParseReceiptEmail,
+  updateSettings as invokeUpdateSettings,
+  upsertPlan as invokeUpsertPlan,
+} from "./lib/commands";
+import {
+  cancelReminderForPlan,
+  ensureNotificationPermission,
+  ensureReminderChannel,
+  rescheduleAllReminders,
+  scheduleReminderForPlan,
+} from "./lib/notifications";
 import { AddPlan } from "./screens/AddPlan";
 import { Alerts } from "./screens/Alerts";
 import { Home } from "./screens/Home";
@@ -7,24 +28,298 @@ import { MyPlans } from "./screens/MyPlans";
 import { PlanDetails } from "./screens/PlanDetails";
 import { Settings } from "./screens/Settings";
 import { WelcomeTour } from "./screens/WelcomeTour";
-import type { AppRoute, ThemeMode } from "./types/subscription";
+import {
+  addDaysToIsoDate,
+  DEFAULT_SETTINGS,
+  todayIsoLocal,
+  type AlertHistoryEntry,
+  type AppRoute,
+  type AppSettings,
+  type BackupPayload,
+  type ParsedReceiptDraft,
+  type Plan,
+  type UpsertPlanInput,
+} from "./types/subscription";
+
+function fallbackParseReceipt(rawText: string): ParsedReceiptDraft {
+  const lower = rawText.toLowerCase();
+  const warnings: string[] = [];
+  const priceMatch = rawText.match(/(RM|MYR|\$)\s*(\d+(?:\.\d{1,2})?)/i);
+  let priceCents: number | null = null;
+  let currency: "USD" | "MYR" | null = null;
+  if (priceMatch) {
+    currency = /rm|myr/i.test(priceMatch[1]) ? "MYR" : "USD";
+    const [whole, frac = ""] = priceMatch[2].split(".");
+    priceCents = Number.parseInt(whole, 10) * 100 + Number.parseInt(frac.padEnd(2, "0"), 10);
+  }
+  const services = ["Netflix", "Spotify", "iCloud+", "ChatGPT", "YouTube Premium"];
+  const name = services.find((svc) => lower.includes(svc.toLowerCase())) ?? null;
+  const billingCycle = /yr|year|annual/.test(lower) ? "yearly" : /mo|month/.test(lower) ? "monthly" : null;
+  const status = /trial|trying/.test(lower) ? "trial" : "active";
+  if (!name && priceCents === null) {
+    warnings.push("We couldn't find many details — please fill them in below.");
+  }
+  return {
+    name,
+    priceCents,
+    currency,
+    billingCycle,
+    nextChargeDate: addDaysToIsoDate(todayIsoLocal(), 1),
+    status,
+    warnings,
+  };
+}
 
 export function App() {
   const [route, setRoute] = useState<AppRoute>("home");
-  const [theme, setTheme] = useState<ThemeMode>("light");
+  const [plans, setPlans] = useState<Plan[]>([]);
+  const [settings, setSettings] = useState<AppSettings>(DEFAULT_SETTINGS);
+  const [alertHistory, setAlertHistory] = useState<AlertHistoryEntry[]>([]);
+  const [selectedPlanId, setSelectedPlanId] = useState<string | null>(null);
+  const [editingPlan, setEditingPlan] = useState<Plan | null>(null);
+  const [toast, setToast] = useState<string | null>(null);
+
+  const showToast = useCallback((message: string) => {
+    setToast(message);
+  }, []);
 
   useEffect(() => {
-    document.documentElement.dataset.theme = theme;
-  }, [theme]);
+    if (!toast) return;
+    const timer = window.setTimeout(() => setToast(null), 2600);
+    return () => window.clearTimeout(timer);
+  }, [toast]);
 
-  const toggleTheme = () => {
-    setTheme((prev) => (prev === "light" ? "dark" : "light"));
+  useEffect(() => {
+    document.documentElement.dataset.theme = settings.theme;
+  }, [settings.theme]);
+
+  const reloadAll = useCallback(async () => {
+    if (!isTauriRuntime()) return;
+    try {
+      const [loadedSettings, loadedPlans, loadedAlerts] = await Promise.all([
+        getSettings(),
+        getPlans(),
+        getAlertHistory(),
+      ]);
+      setSettings(loadedSettings);
+      setPlans(loadedPlans);
+      setAlertHistory(loadedAlerts);
+      if (!loadedSettings.onboardingCompleted) {
+        setRoute("welcome");
+      }
+      await ensureReminderChannel();
+    } catch (err) {
+      showToast(err instanceof Error ? err.message : "Could not load your saved plans.");
+    }
+  }, [showToast]);
+
+  useEffect(() => {
+    void reloadAll();
+  }, [reloadAll]);
+
+  const handleNavigate = (nextRoute: AppRoute) => {
+    if (nextRoute === "add") {
+      setEditingPlan(null);
+    }
+    setRoute(nextRoute);
   };
+
+  const handleSelectPlan = (planId: string) => {
+    setSelectedPlanId(planId);
+    setRoute("details");
+  };
+
+  const handleCompleteOnboarding = async (enableReminders: boolean) => {
+    if (enableReminders) {
+      await ensureReminderChannel();
+      await ensureNotificationPermission();
+    }
+    const nextSettings: AppSettings = {
+      ...settings,
+      remindersEnabled: enableReminders,
+      onboardingCompleted: true,
+    };
+    setSettings(nextSettings);
+    if (isTauriRuntime()) {
+      try {
+        const saved = await invokeUpdateSettings(nextSettings);
+        setSettings(saved);
+      } catch {
+        showToast("Could not save reminder preference.");
+      }
+    }
+    setRoute("home");
+  };
+
+  const handleSavePlan = async (input: UpsertPlanInput) => {
+    let saved: Plan;
+    if (isTauriRuntime()) {
+      saved = await invokeUpsertPlan(input);
+      const [nextPlans, nextAlerts] = await Promise.all([getPlans(), getAlertHistory()]);
+      setPlans(nextPlans);
+      setAlertHistory(nextAlerts);
+      await scheduleReminderForPlan(saved, settings);
+    } else {
+      const now = new Date().toISOString();
+      const id = input.id ?? `plan-${Date.now()}`;
+      saved = {
+        id,
+        name: input.name,
+        priceCents: input.priceCents,
+        currency: input.currency,
+        billingCycle: input.billingCycle,
+        status: input.status,
+        nextChargeDate: input.nextChargeDate,
+        reminderOffsetDays: input.reminderOffsetDays,
+        reminderEnabled: input.status === "canceled" ? false : input.reminderEnabled,
+        cancelUrl: input.cancelUrl ?? null,
+        logoData: input.logoData ?? null,
+        notes: input.notes ?? "",
+        createdAt: now,
+        updatedAt: now,
+      };
+      setPlans((prev) => {
+        const rest = prev.filter((p) => p.id !== saved.id);
+        return [...rest, saved];
+      });
+    }
+
+    setEditingPlan(null);
+    setSelectedPlanId(saved.id);
+    setRoute("details");
+    showToast(input.id ? "Plan updated." : "Plan saved.");
+  };
+
+  const handleMarkCanceled = async (plan: Plan) => {
+    if (isTauriRuntime()) {
+      await invokeMarkCanceled(plan.id);
+      const [nextPlans, nextAlerts] = await Promise.all([getPlans(), getAlertHistory()]);
+      setPlans(nextPlans);
+      setAlertHistory(nextAlerts);
+      await cancelReminderForPlan(plan.id);
+    } else {
+      setPlans((prev) =>
+        prev.map((p) =>
+          p.id === plan.id ? { ...p, status: "canceled", reminderEnabled: false } : p
+        )
+      );
+    }
+    showToast(`${plan.name} marked as canceled.`);
+  };
+
+  const handleDeletePlan = async (plan: Plan) => {
+    if (isTauriRuntime()) {
+      await invokeDeletePlan(plan.id);
+      const [nextPlans, nextAlerts] = await Promise.all([getPlans(), getAlertHistory()]);
+      setPlans(nextPlans);
+      setAlertHistory(nextAlerts);
+      await cancelReminderForPlan(plan.id);
+    } else {
+      setPlans((prev) => prev.filter((p) => p.id !== plan.id));
+    }
+    setSelectedPlanId(null);
+    setRoute("plans");
+    showToast(`${plan.name} removed.`);
+  };
+
+  const handleTogglePlanReminder = async (plan: Plan, enabled: boolean) => {
+    const input: UpsertPlanInput = {
+      id: plan.id,
+      name: plan.name,
+      priceCents: plan.priceCents,
+      currency: plan.currency,
+      billingCycle: plan.billingCycle,
+      status: plan.status,
+      nextChargeDate: plan.nextChargeDate,
+      reminderOffsetDays: plan.reminderOffsetDays,
+      reminderEnabled: enabled,
+      cancelUrl: plan.cancelUrl,
+      logoData: plan.logoData,
+      notes: plan.notes,
+    };
+    if (isTauriRuntime()) {
+      const saved = await invokeUpsertPlan(input);
+      const [nextPlans, nextAlerts] = await Promise.all([getPlans(), getAlertHistory()]);
+      setPlans(nextPlans);
+      setAlertHistory(nextAlerts);
+      await scheduleReminderForPlan(saved, settings);
+    } else {
+      setPlans((prev) =>
+        prev.map((p) => (p.id === plan.id ? { ...p, reminderEnabled: enabled } : p))
+      );
+    }
+  };
+
+  const handleParseEmail = async (rawText: string): Promise<ParsedReceiptDraft> => {
+    if (isTauriRuntime()) {
+      return invokeParseReceiptEmail(rawText);
+    }
+    return fallbackParseReceipt(rawText);
+  };
+
+  const handleUpdateSettings = async (next: AppSettings) => {
+    setSettings(next);
+    if (isTauriRuntime()) {
+      const saved = await invokeUpdateSettings(next);
+      setSettings(saved);
+      await rescheduleAllReminders(plans, saved);
+    }
+  };
+
+  const handleDismissAlert = async (alertId: string) => {
+    if (isTauriRuntime()) {
+      await invokeDismissAlert(alertId);
+      setAlertHistory(await getAlertHistory());
+    } else {
+      setAlertHistory((prev) =>
+        prev.map((entry) =>
+          entry.id === alertId ? { ...entry, status: "dismissed" } : entry
+        )
+      );
+    }
+  };
+
+  const handleExportBackup = async (): Promise<BackupPayload> => {
+    if (isTauriRuntime()) {
+      return invokeExportBackup();
+    }
+    return {
+      schemaVersion: 2,
+      exportedAt: new Date().toISOString(),
+      settings,
+      plans,
+      alertHistory,
+    };
+  };
+
+  const handleImportBackup = async (payload: BackupPayload) => {
+    if (isTauriRuntime()) {
+      await invokeImportBackup(payload);
+      const [nextSettings, nextPlans, nextAlerts] = await Promise.all([
+        getSettings(),
+        getPlans(),
+        getAlertHistory(),
+      ]);
+      setSettings(nextSettings);
+      setPlans(nextPlans);
+      setAlertHistory(nextAlerts);
+      await rescheduleAllReminders(nextPlans, nextSettings);
+    } else {
+      setSettings(payload.settings);
+      setPlans(payload.plans);
+      setAlertHistory(payload.alertHistory ?? []);
+    }
+  };
+
+  const selectedPlan = plans.find((p) => p.id === selectedPlanId) ?? null;
+  const pendingAlertCount = plans.filter(
+    (p) => p.status === "trial" && p.reminderEnabled
+  ).length;
 
   if (route === "welcome") {
     return (
       <main className="min-h-screen bg-[var(--color-bg)] text-[var(--color-text)]">
-        <WelcomeTour onFinish={() => setRoute("home")} />
+        <WelcomeTour onComplete={(enable) => void handleCompleteOnboarding(enable)} />
       </main>
     );
   }
@@ -34,25 +329,87 @@ export function App() {
       className="min-h-screen bg-[var(--color-bg)] text-[var(--color-text)]"
       style={{
         paddingTop: "var(--safe-top)",
-        paddingBottom: "calc(var(--nav-height) + 40px + var(--safe-bottom))",
+        paddingBottom: "calc(var(--nav-height) + 48px + var(--safe-bottom))",
       }}
     >
       <main>
-        {route === "home" && <Home />}
-        {route === "plans" && <MyPlans />}
-        {route === "add" && <AddPlan />}
-        {route === "details" && <PlanDetails />}
-        {route === "alerts" && <Alerts />}
+        {route === "home" && (
+          <Home
+            plans={plans}
+            settings={settings}
+            onSelectPlan={handleSelectPlan}
+            onCancelPlan={(plan) => void handleMarkCanceled(plan)}
+            onAddPlan={() => handleNavigate("add")}
+          />
+        )}
+        {route === "plans" && (
+          <MyPlans plans={plans} onSelectPlan={handleSelectPlan} />
+        )}
+        {route === "add" && (
+          <AddPlan
+            key={editingPlan?.id ?? "new"}
+            settings={settings}
+            editingPlan={editingPlan}
+            onSave={handleSavePlan}
+            onParseEmail={handleParseEmail}
+            onCancel={() => {
+              setEditingPlan(null);
+              setRoute(selectedPlanId ? "details" : "plans");
+            }}
+          />
+        )}
+        {route === "details" && selectedPlan && (
+          <PlanDetails
+            plan={selectedPlan}
+            onBack={() => setRoute("plans")}
+            onEdit={(plan) => {
+              setEditingPlan(plan);
+              setRoute("add");
+            }}
+            onMarkCanceled={handleMarkCanceled}
+            onDelete={handleDeletePlan}
+            onToggleReminder={handleTogglePlanReminder}
+          />
+        )}
+        {route === "details" && !selectedPlan && (
+          <MyPlans plans={plans} onSelectPlan={handleSelectPlan} />
+        )}
+        {route === "alerts" && (
+          <Alerts
+            plans={plans}
+            alertHistory={alertHistory}
+            onSelectPlan={handleSelectPlan}
+            onDismissAlert={handleDismissAlert}
+          />
+        )}
         {route === "settings" && (
           <Settings
-            theme={theme}
-            onToggleTheme={toggleTheme}
+            settings={settings}
+            onUpdateSettings={handleUpdateSettings}
             onReplayTour={() => setRoute("welcome")}
+            onExportBackup={handleExportBackup}
+            onImportBackup={handleImportBackup}
           />
         )}
       </main>
 
-      <BottomNav activeRoute={route} onNavigate={setRoute} />
+      {toast && (
+        <div
+          role="status"
+          className="pointer-events-none fixed inset-x-0 z-30 flex justify-center px-4"
+          style={{ bottom: "calc(var(--nav-height) + 34px + var(--safe-bottom))" }}
+        >
+          <div className="rounded-full bg-[var(--color-text)] px-4 py-2 text-xs font-semibold text-[var(--color-bg)] shadow-lg">
+            {toast}
+          </div>
+        </div>
+      )}
+
+      <BottomNav
+        activeRoute={route}
+        onNavigate={handleNavigate}
+        pendingAlertCount={pendingAlertCount}
+      />
     </div>
   );
 }

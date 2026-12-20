@@ -4,14 +4,19 @@ import type { AppRoute } from "../types/subscription";
 interface BottomNavProps {
   activeRoute: AppRoute;
   onNavigate: (route: AppRoute) => void;
+  pendingAlertCount?: number;
 }
 
-export function BottomNav({ activeRoute, onNavigate }: BottomNavProps) {
+export function BottomNav({
+  activeRoute,
+  onNavigate,
+  pendingAlertCount = 0,
+}: BottomNavProps) {
   const isSelected = (route: AppRoute) =>
     activeRoute === route || (route === "plans" && activeRoute === "details");
 
   const itemClass = (route: AppRoute) =>
-    `flex flex-1 flex-col items-center justify-center gap-1 py-2 text-xs font-medium transition-colors ${
+    `relative flex min-h-[44px] flex-1 flex-col items-center justify-center gap-1 py-1.5 text-[11px] font-medium transition-colors ${
       isSelected(route)
         ? "text-[var(--color-accent)]"
         : "text-[var(--color-text-secondary)]"
@@ -33,7 +38,7 @@ export function BottomNav({ activeRoute, onNavigate }: BottomNavProps) {
           aria-current={isSelected("home") ? "page" : undefined}
           onClick={() => onNavigate("home")}
         >
-          <Home size={20} strokeWidth={1.9} />
+          <Home size={20} strokeWidth={isSelected("home") ? 2.2 : 1.85} />
           <span>Home</span>
         </button>
 
@@ -43,18 +48,18 @@ export function BottomNav({ activeRoute, onNavigate }: BottomNavProps) {
           aria-current={isSelected("plans") ? "page" : undefined}
           onClick={() => onNavigate("plans")}
         >
-          <CreditCard size={20} strokeWidth={1.9} />
+          <CreditCard size={20} strokeWidth={isSelected("plans") ? 2.2 : 1.85} />
           <span>Plans</span>
         </button>
 
-        <div className="flex w-16 items-center justify-center">
+        <div className="flex w-[72px] shrink-0 items-center justify-center">
           <button
             type="button"
             aria-label="Add a plan"
             onClick={() => onNavigate("add")}
-            className="flex h-16 w-16 -translate-y-4 flex-col items-center justify-center rounded-full border-4 border-[var(--color-surface)] bg-[var(--color-accent)] text-[var(--color-accent-contrast)] shadow-[var(--shadow-fab)] transition-transform active:scale-95"
+            className="flex h-16 w-16 -translate-y-4 flex-col items-center justify-center rounded-full border-4 border-[var(--color-bg)] bg-[var(--color-accent)] text-[var(--color-accent-contrast)] shadow-[var(--shadow-fab)] transition-transform active:scale-95"
           >
-            <Plus size={22} strokeWidth={2.2} />
+            <Plus size={22} strokeWidth={2.3} />
             <span className="text-[10px] font-semibold leading-none">Add</span>
           </button>
         </div>
@@ -65,7 +70,15 @@ export function BottomNav({ activeRoute, onNavigate }: BottomNavProps) {
           aria-current={isSelected("alerts") ? "page" : undefined}
           onClick={() => onNavigate("alerts")}
         >
-          <Bell size={20} strokeWidth={1.9} />
+          <span className="relative">
+            <Bell size={20} strokeWidth={isSelected("alerts") ? 2.2 : 1.85} />
+            {pendingAlertCount > 0 && (
+              <span
+                className="absolute -right-1 -top-1 h-2 w-2 rounded-full bg-[var(--color-trial)]"
+                aria-hidden="true"
+              />
+            )}
+          </span>
           <span>Alerts</span>
         </button>
 
@@ -75,7 +88,7 @@ export function BottomNav({ activeRoute, onNavigate }: BottomNavProps) {
           aria-current={isSelected("settings") ? "page" : undefined}
           onClick={() => onNavigate("settings")}
         >
-          <SlidersHorizontal size={20} strokeWidth={1.9} />
+          <SlidersHorizontal size={20} strokeWidth={isSelected("settings") ? 2.2 : 1.85} />
           <span>Settings</span>
         </button>
       </nav>

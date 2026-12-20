@@ -29,6 +29,8 @@ pub fn run() {
             commands::parse_receipt_email,
             commands::get_settings,
             commands::update_settings,
+            commands::get_alert_history,
+            commands::dismiss_alert,
             commands::export_backup,
             commands::import_backup,
         ])

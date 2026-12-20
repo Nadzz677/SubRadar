@@ -1,4 +1,9 @@
+use std::sync::atomic::{AtomicU64, Ordering};
+use std::time::{SystemTime, UNIX_EPOCH};
+
 use serde::{Deserialize, Serialize};
+
+static ID_COUNTER: AtomicU64 = AtomicU64::new(1);
 
 #[derive(Debug, Clone, Serialize, Deserialize, PartialEq, Eq)]
 #[serde(rename_all = "UPPERCASE")]
@@ -8,11 +13,17 @@ pub enum Currency {
 }
 
 impl Currency {
-    #[allow(dead_code)]
     pub fn as_str(&self) -> &'static str {
         match self {
             Currency::Usd => "USD",
             Currency::Myr => "MYR",
+        }
+    }
+
+    pub fn from_db(value: &str) -> Self {
+        match value {
+            "MYR" => Currency::Myr,
+            _ => Currency::Usd,
         }
     }
 }
@@ -24,6 +35,22 @@ pub enum BillingCycle {
     Yearly,
 }
 
+impl BillingCycle {
+    pub fn as_str(&self) -> &'static str {
+        match self {
+            BillingCycle::Monthly => "monthly",
+            BillingCycle::Yearly => "yearly",
+        }
+    }
+
+    pub fn from_db(value: &str) -> Self {
+        match value {
+            "yearly" => BillingCycle::Yearly,
+            _ => BillingCycle::Monthly,
+        }
+    }
+}
+
 #[derive(Debug, Clone, Serialize, Deserialize, PartialEq, Eq)]
 #[serde(rename_all = "lowercase")]
 pub enum PlanStatus {
@@ -32,11 +59,45 @@ pub enum PlanStatus {
     Canceled,
 }
 
+impl PlanStatus {
+    pub fn as_str(&self) -> &'static str {
+        match self {
+            PlanStatus::Trial => "trial",
+            PlanStatus::Active => "active",
+            PlanStatus::Canceled => "canceled",
+        }
+    }
+
+    pub fn from_db(value: &str) -> Self {
+        match value {
+            "trial" => PlanStatus::Trial,
+            "canceled" => PlanStatus::Canceled,
+            _ => PlanStatus::Active,
+        }
+    }
+}
+
 #[derive(Debug, Clone, Serialize, Deserialize, PartialEq, Eq)]
 #[serde(rename_all = "lowercase")]
 pub enum ThemeMode {
     Light,
     Dark,
+}
+
+impl ThemeMode {
+    pub fn as_str(&self) -> &'static str {
+        match self {
+            ThemeMode::Light => "light",
+            ThemeMode::Dark => "dark",
+        }
+    }
+
+    pub fn from_db(value: &str) -> Self {
+        match value {
+            "dark" => ThemeMode::Dark,
+            _ => ThemeMode::Light,
+        }
+    }
 }
 
 #[derive(Debug, Clone, Serialize, Deserialize, PartialEq, Eq)]
@@ -56,7 +117,7 @@ pub struct Plan {
     pub reminder_enabled: bool,
     /// Optional https:// URL to the service's cancel page.
     pub cancel_url: Option<String>,
-    /// Optional local image data URL or bundled asset path.
+    /// Optional local image data URL (PNG, JPEG, or WebP).
     pub logo_data: Option<String>,
     pub notes: String,
     pub created_at: String,
@@ -138,6 +199,21 @@ pub struct BackupPayload {
     pub alert_history: Vec<AlertHistoryEntry>,
 }
 
+pub const MAX_NAME_LEN: usize = 80;
+pub const MAX_NOTES_LEN: usize = 1000;
+pub const MAX_LOGO_DATA_LEN: usize = 720_000;
+pub const MAX_REMINDER_OFFSET_DAYS: i32 = 365;
+pub const MAX_PRICE_CENTS: i64 = 100_000_000; // $1,000,000.00 safety cap
+
+pub fn generate_id(prefix: &str) -> String {
+    let nanos = SystemTime::now()
+        .duration_since(UNIX_EPOCH)
+        .map(|d| d.as_nanos())
+        .unwrap_or(0);
+    let seq = ID_COUNTER.fetch_add(1, Ordering::Relaxed);
+    format!("{prefix}-{nanos:x}-{seq:x}")
+}
+
 /// Validates that an optional external URL strictly uses the https:// scheme.
 pub fn validate_https_url(url: &str) -> Result<(), String> {
     let trimmed = url.trim();
@@ -153,7 +229,168 @@ pub fn validate_https_url(url: &str) -> Result<(), String> {
     if trimmed.contains(char::is_whitespace) {
         return Err("Cancel link cannot contain spaces.".to_string());
     }
+    let host_part = &trimmed["https://".len()..];
+    let host = host_part.split(['/', '?', '#']).next().unwrap_or("");
+    if host.is_empty() || !host.contains('.') {
+        return Err("Please enter a valid https:// web address.".to_string());
+    }
     Ok(())
+}
+
+/// Validates that an optional local logo image is a safe raster data URL.
+pub fn validate_logo_data(logo: &str) -> Result<(), String> {
+    let trimmed = logo.trim();
+    if trimmed.is_empty() {
+        return Ok(());
+    }
+    if trimmed.len() > MAX_LOGO_DATA_LEN {
+        return Err("Logo image is too large. Please pick a smaller image.".to_string());
+    }
+    let allowed = trimmed.starts_with("data:image/png;base64,")
+        || trimmed.starts_with("data:image/jpeg;base64,")
+        || trimmed.starts_with("data:image/webp;base64,");
+    if !allowed {
+        return Err("Please choose a PNG, JPEG, or WebP image.".to_string());
+    }
+    Ok(())
+}
+
+pub fn validate_plan_fields(
+    name: &str,
+    price_cents: i64,
+    next_charge_date: &str,
+    reminder_offset_days: i32,
+    cancel_url: Option<&str>,
+    logo_data: Option<&str>,
+    notes: &str,
+) -> Result<(), String> {
+    let trimmed_name = name.trim();
+    if trimmed_name.is_empty() {
+        return Err("Service name is required.".to_string());
+    }
+    if trimmed_name.chars().count() > MAX_NAME_LEN {
+        return Err("Service name must be 80 characters or fewer.".to_string());
+    }
+    if !(0..=MAX_PRICE_CENTS).contains(&price_cents) {
+        return Err("Price must be between 0.00 and 1,000,000.00.".to_string());
+    }
+    if !(0..=MAX_REMINDER_OFFSET_DAYS).contains(&reminder_offset_days) {
+        return Err("Reminder timing must be between 0 and 365 days.".to_string());
+    }
+    parse_iso_date(next_charge_date)?;
+    if let Some(url) = cancel_url {
+        validate_https_url(url)?;
+    }
+    if let Some(logo) = logo_data {
+        validate_logo_data(logo)?;
+    }
+    if notes.chars().count() > MAX_NOTES_LEN {
+        return Err("Notes must be 1,000 characters or fewer.".to_string());
+    }
+    Ok(())
+}
+
+/// Howard Hinnant's Gregorian calendar conversion: (year, month, day) -> days since 1970-01-01.
+pub fn days_from_civil(year: i64, month: u32, day: u32) -> i64 {
+    let y = if month <= 2 { year - 1 } else { year };
+    let era = y.div_euclid(400);
+    let yoe = (y - era * 400) as u64;
+    let m = month as u64;
+    let d = day as u64;
+    let doy = (153 * (if m > 2 { m - 3 } else { m + 9 }) + 2) / 5 + d - 1;
+    let doe = yoe * 365 + yoe / 4 - yoe / 100 + doy;
+    era * 146_097 + doe as i64 - 719_468
+}
+
+/// Inverse Gregorian conversion: days since 1970-01-01 -> (year, month, day).
+pub fn civil_from_days(z: i64) -> (i64, u32, u32) {
+    let z = z + 719_468;
+    let era = z.div_euclid(146_097);
+    let doe = (z - era * 146_097) as u64;
+    let yoe = (doe - doe / 1460 + doe / 36_524 - doe / 146_096) / 365;
+    let y = yoe as i64 + era * 400;
+    let doy = doe - (365 * yoe + yoe / 4 - yoe / 100);
+    let mp = (5 * doy + 2) / 153;
+    let d = doy - (153 * mp + 2) / 5 + 1;
+    let m = if mp < 10 { mp + 3 } else { mp - 9 };
+    let year = if m <= 2 { y + 1 } else { y };
+    (year, m as u32, d as u32)
+}
+
+pub fn is_leap_year(year: i64) -> bool {
+    (year % 4 == 0 && year % 100 != 0) || year % 400 == 0
+}
+
+pub fn days_in_month(year: i64, month: u32) -> u32 {
+    match month {
+        1 | 3 | 5 | 7 | 8 | 10 | 12 => 31,
+        4 | 6 | 9 | 11 => 30,
+        2 => {
+            if is_leap_year(year) {
+                29
+            } else {
+                28
+            }
+        }
+        _ => 0,
+    }
+}
+
+pub fn parse_iso_date(value: &str) -> Result<(i64, u32, u32), String> {
+    let trimmed = value.trim();
+    let bytes = trimmed.as_bytes();
+    if bytes.len() != 10 || bytes[4] != b'-' || bytes[7] != b'-' {
+        return Err("Please pick a valid date (YYYY-MM-DD).".to_string());
+    }
+    let year: i64 = trimmed[0..4]
+        .parse()
+        .map_err(|_| "Please pick a valid year.".to_string())?;
+    let month: u32 = trimmed[5..7]
+        .parse()
+        .map_err(|_| "Please pick a valid month.".to_string())?;
+    let day: u32 = trimmed[8..10]
+        .parse()
+        .map_err(|_| "Please pick a valid day.".to_string())?;
+    if !(1970..=2100).contains(&year) || !(1..=12).contains(&month) {
+        return Err("Date is out of range.".to_string());
+    }
+    if day < 1 || day > days_in_month(year, month) {
+        return Err("Please pick a real calendar date.".to_string());
+    }
+    Ok((year, month, day))
+}
+
+pub fn format_iso_date(year: i64, month: u32, day: u32) -> String {
+    format!("{year:04}-{month:02}-{day:02}")
+}
+
+pub fn shift_iso_date(value: &str, delta_days: i64) -> Result<String, String> {
+    let (y, m, d) = parse_iso_date(value)?;
+    let shifted = days_from_civil(y, m, d) + delta_days;
+    let (ny, nm, nd) = civil_from_days(shifted);
+    Ok(format_iso_date(ny, nm, nd))
+}
+
+pub fn today_utc_date() -> (i64, u32, u32) {
+    let secs = SystemTime::now()
+        .duration_since(UNIX_EPOCH)
+        .map(|d| d.as_secs() as i64)
+        .unwrap_or(0);
+    civil_from_days(secs.div_euclid(86_400))
+}
+
+pub fn now_iso_utc() -> String {
+    let secs = SystemTime::now()
+        .duration_since(UNIX_EPOCH)
+        .map(|d| d.as_secs() as i64)
+        .unwrap_or(0);
+    let days = secs.div_euclid(86_400);
+    let sod = secs.rem_euclid(86_400);
+    let (y, m, d) = civil_from_days(days);
+    let hour = sod / 3600;
+    let min = (sod % 3600) / 60;
+    let sec = sod % 60;
+    format!("{y:04}-{m:02}-{d:02}T{hour:02}:{min:02}:{sec:02}Z")
 }
 
 #[cfg(test)]
@@ -167,5 +404,20 @@ mod tests {
         assert!(validate_https_url("http://example.com/cancel").is_err());
         assert!(validate_https_url("javascript:alert(1)").is_err());
         assert!(validate_https_url("https://example.com/bad path").is_err());
+        assert!(validate_https_url("https://nodot").is_err());
+    }
+
+    #[test]
+    fn validates_safe_raster_logos_only() {
+        assert!(validate_logo_data("data:image/png;base64,iVBORw0KGgo=").is_ok());
+        assert!(validate_logo_data("data:image/svg+xml;base64,PHN2Zz4=").is_err());
+        assert!(validate_logo_data("https://evil.example/logo.png").is_err());
+    }
+
+    #[test]
+    fn shifts_dates_across_leap_years() {
+        assert_eq!(shift_iso_date("2024-03-01", -1).unwrap(), "2024-02-29");
+        assert_eq!(shift_iso_date("2026-03-01", -1).unwrap(), "2026-02-28");
+        assert_eq!(shift_iso_date("2026-12-31", 1).unwrap(), "2027-01-01");
     }
 }

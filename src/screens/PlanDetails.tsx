@@ -119,28 +119,6 @@ export function PlanDetails({
         </p>
       </div>
 
-      <div className="space-y-2.5">
-        <button
-          type="button"
-          onClick={handleOpenCancel}
-          className="flex min-h-[52px] w-full items-center justify-center gap-2 rounded-[var(--radius-control)] border border-[var(--color-danger-border)] bg-[var(--color-danger-soft)] text-sm font-semibold text-[var(--color-danger)] transition-opacity active:opacity-85"
-        >
-          Open Cancel Page
-          <ExternalLink size={16} />
-        </button>
-
-        {plan.status !== "canceled" && (
-          <button
-            type="button"
-            disabled={busy}
-            onClick={handleMarkCanceled}
-            className="min-h-[50px] w-full rounded-[var(--radius-control)] border border-[var(--color-border)] bg-[var(--color-surface)] text-sm font-semibold text-[var(--color-text)] shadow-[var(--shadow-card)] disabled:opacity-60"
-          >
-            Mark as Canceled
-          </button>
-        )}
-      </div>
-
       <div className="divide-y divide-[var(--color-border)] rounded-[var(--radius-card)] border border-[var(--color-border)] bg-[var(--color-surface)] shadow-[var(--shadow-card)]">
         <div className="flex min-h-[64px] items-center justify-between gap-3 px-4 py-3">
           <button
@@ -188,6 +166,28 @@ export function PlanDetails({
             <p className="text-xs font-medium text-[var(--color-text-secondary)]">Notes</p>
             <p className="mt-1 leading-relaxed text-[var(--color-text)]">{plan.notes}</p>
           </div>
+        )}
+      </div>
+
+      <div className="space-y-2.5">
+        <button
+          type="button"
+          onClick={handleOpenCancel}
+          className="flex min-h-[52px] w-full items-center justify-center gap-2 rounded-[var(--radius-control)] border border-[var(--color-danger-border)] bg-[var(--color-danger-soft)] text-sm font-semibold text-[var(--color-danger)] transition-opacity active:opacity-85"
+        >
+          Open Cancel Page
+          <ExternalLink size={16} />
+        </button>
+
+        {plan.status !== "canceled" && (
+          <button
+            type="button"
+            disabled={busy}
+            onClick={handleMarkCanceled}
+            className="min-h-[50px] w-full rounded-[var(--radius-control)] border border-[var(--color-border)] bg-[var(--color-surface)] text-sm font-semibold text-[var(--color-text)] shadow-[var(--shadow-card)] disabled:opacity-60"
+          >
+            Mark as Canceled
+          </button>
         )}
       </div>
 

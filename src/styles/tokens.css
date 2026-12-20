@@ -1,7 +1,7 @@
 @import "tailwindcss";
 
 :root {
-  /* Core palette (warm beige-cream light theme) */
+  /* Core palette — Cream (default light theme) */
   --color-bg: #FAF8F5;
   --color-surface: #FFFFFF;
   --color-surface-muted: #F0ECE3;
@@ -9,7 +9,7 @@
 
   /* Typography */
   --color-text: #1A2130;
-  --color-text-secondary: #64748B;
+  --color-text-secondary: #5B6678;
 
   /* Brand & semantic accents */
   --color-accent: #1E40AF;
@@ -46,39 +46,185 @@
   color-scheme: light;
 }
 
+/* Light — Sage (botanical mist & deep teal) */
+[data-theme="sage"] {
+  --color-bg: #F3F6F4;
+  --color-surface: #FFFFFF;
+  --color-surface-muted: #E5ECE8;
+  --color-border: #DCE4DF;
+  --color-text: #182620;
+  --color-text-secondary: #4E635B;
+  --color-accent: #0F766E;
+  --color-accent-hover: #0D5F59;
+  --color-accent-soft: #E1F2EF;
+  --color-accent-contrast: #FFFFFF;
+  --color-trial: #B45309;
+  --color-trial-soft: #FEF3C7;
+  --color-trial-text: #92400E;
+  --color-danger: #C83E3E;
+  --color-danger-soft: #FDECEC;
+  --color-danger-border: #F4CDCD;
+  --color-success: #15803D;
+  --color-success-soft: #E5F5EC;
+  --shadow-card: 0 2px 10px rgba(24, 38, 32, 0.05);
+  --shadow-nav: 0 10px 28px rgba(24, 38, 32, 0.11);
+  --shadow-fab: 0 8px 20px rgba(15, 118, 110, 0.28);
+  color-scheme: light;
+}
+
+/* Light — Lavender (airy whisper & refined violet) */
+[data-theme="lavender"] {
+  --color-bg: #F7F5FC;
+  --color-surface: #FFFFFF;
+  --color-surface-muted: #ECE8F6;
+  --color-border: #E4DEF2;
+  --color-text: #201B33;
+  --color-text-secondary: #5C5573;
+  --color-accent: #6D28D9;
+  --color-accent-hover: #5B21B6;
+  --color-accent-soft: #EFE9FD;
+  --color-accent-contrast: #FFFFFF;
+  --color-trial: #B45309;
+  --color-trial-soft: #FEF3C7;
+  --color-trial-text: #92400E;
+  --color-danger: #C83E51;
+  --color-danger-soft: #FDECEF;
+  --color-danger-border: #F5CCD4;
+  --color-success: #15803D;
+  --color-success-soft: #E7F6EC;
+  --shadow-card: 0 2px 10px rgba(32, 27, 51, 0.05);
+  --shadow-nav: 0 10px 28px rgba(32, 27, 51, 0.11);
+  --shadow-fab: 0 8px 20px rgba(109, 40, 217, 0.28);
+  color-scheme: light;
+}
+
+/* Light — Ocean (crisp coastal mist & deep sky) */
+[data-theme="ocean"] {
+  --color-bg: #F2F6FA;
+  --color-surface: #FFFFFF;
+  --color-surface-muted: #E3ECF5;
+  --color-border: #D7E2EE;
+  --color-text: #132238;
+  --color-text-secondary: #4C6078;
+  --color-accent: #0369A1;
+  --color-accent-hover: #075985;
+  --color-accent-soft: #E1F0FA;
+  --color-accent-contrast: #FFFFFF;
+  --color-trial: #B45309;
+  --color-trial-soft: #FEF3C7;
+  --color-trial-text: #92400E;
+  --color-danger: #C83E3E;
+  --color-danger-soft: #FDECEC;
+  --color-danger-border: #F5CECE;
+  --color-success: #15803D;
+  --color-success-soft: #E7F6EC;
+  --shadow-card: 0 2px 10px rgba(19, 34, 56, 0.05);
+  --shadow-nav: 0 10px 28px rgba(19, 34, 56, 0.11);
+  --shadow-fab: 0 8px 20px rgba(3, 105, 161, 0.28);
+  color-scheme: light;
+}
+
+/* Dark — Dark (default warm charcoal) */
 [data-theme="dark"] {
-  /* Core palette (warm charcoal dark theme) */
   --color-bg: #11151E;
   --color-surface: #1A202C;
   --color-surface-muted: #242B3A;
   --color-border: #2E3749;
-
-  /* Typography */
   --color-text: #F5F3EE;
   --color-text-secondary: #9AA6BA;
-
-  /* Brand & semantic accents */
   --color-accent: #3B6EF5;
   --color-accent-hover: #5380F7;
   --color-accent-soft: #1E2D52;
   --color-accent-contrast: #FFFFFF;
-
   --color-trial: #F59E0B;
   --color-trial-soft: #3D2B10;
   --color-trial-text: #FCD34D;
-
   --color-danger: #F06A6A;
   --color-danger-soft: #3E1E22;
   --color-danger-border: #5E2B31;
-
   --color-success: #4ADE80;
   --color-success-soft: #163322;
-
-  /* Elevation */
   --shadow-card: 0 2px 12px rgba(0, 0, 0, 0.28);
   --shadow-nav: 0 10px 30px rgba(0, 0, 0, 0.45);
   --shadow-fab: 0 8px 24px rgba(59, 110, 245, 0.40);
+  color-scheme: dark;
+}
 
+/* Dark — Midnight (OLED-friendly deep navy) */
+[data-theme="midnight"] {
+  --color-bg: #070A10;
+  --color-surface: #101622;
+  --color-surface-muted: #182133;
+  --color-border: #1F2A3E;
+  --color-text: #F1F5F9;
+  --color-text-secondary: #94A3B8;
+  --color-accent: #60A5FA;
+  --color-accent-hover: #7FB8FC;
+  --color-accent-soft: #152540;
+  --color-accent-contrast: #071529;
+  --color-trial: #FBBF24;
+  --color-trial-soft: #38270D;
+  --color-trial-text: #FDE68A;
+  --color-danger: #F87171;
+  --color-danger-soft: #3B181E;
+  --color-danger-border: #5C242C;
+  --color-success: #4ADE80;
+  --color-success-soft: #102D1E;
+  --shadow-card: 0 2px 12px rgba(0, 0, 0, 0.42);
+  --shadow-nav: 0 10px 32px rgba(0, 0, 0, 0.62);
+  --shadow-fab: 0 8px 24px rgba(96, 165, 250, 0.34);
+  color-scheme: dark;
+}
+
+/* Dark — Forest (calm dark pine & emerald) */
+[data-theme="forest"] {
+  --color-bg: #0E1613;
+  --color-surface: #16221D;
+  --color-surface-muted: #1E2E27;
+  --color-border: #263930;
+  --color-text: #EEF5F0;
+  --color-text-secondary: #96AFA3;
+  --color-accent: #34D399;
+  --color-accent-hover: #4BE0AA;
+  --color-accent-soft: #143328;
+  --color-accent-contrast: #062419;
+  --color-trial: #F59E0B;
+  --color-trial-soft: #3B290E;
+  --color-trial-text: #FCD34D;
+  --color-danger: #F27272;
+  --color-danger-soft: #3D1C20;
+  --color-danger-border: #5D2930;
+  --color-success: #6EE7B7;
+  --color-success-soft: #153528;
+  --shadow-card: 0 2px 12px rgba(0, 0, 0, 0.32);
+  --shadow-nav: 0 10px 30px rgba(0, 0, 0, 0.50);
+  --shadow-fab: 0 8px 24px rgba(52, 211, 153, 0.30);
+  color-scheme: dark;
+}
+
+/* Dark — Espresso (cozy dark sepia & warm copper) */
+[data-theme="espresso"] {
+  --color-bg: #171210;
+  --color-surface: #221B17;
+  --color-surface-muted: #2D241F;
+  --color-border: #382C25;
+  --color-text: #F6EFEA;
+  --color-text-secondary: #B7A497;
+  --color-accent: #E08B3A;
+  --color-accent-hover: #EBA059;
+  --color-accent-soft: #3B2615;
+  --color-accent-contrast: #1A1008;
+  --color-trial: #FBBF24;
+  --color-trial-soft: #3D2B10;
+  --color-trial-text: #FDE68A;
+  --color-danger: #F07373;
+  --color-danger-soft: #401D1E;
+  --color-danger-border: #612B2C;
+  --color-success: #6EE7B7;
+  --color-success-soft: #173324;
+  --shadow-card: 0 2px 12px rgba(0, 0, 0, 0.36);
+  --shadow-nav: 0 10px 30px rgba(0, 0, 0, 0.54);
+  --shadow-fab: 0 8px 24px rgba(224, 139, 58, 0.32);
   color-scheme: dark;
 }
 
@@ -126,7 +272,7 @@
   }
 }
 
-/* Smooth display mode (Light <-> Dark) transitions */
+/* Smooth display mode (Light <-> Dark & palette) transitions */
 .theme-transitioning,
 .theme-transitioning *,
 .theme-transitioning *::before,

@@ -113,21 +113,42 @@ impl PlanStatus {
 #[derive(Debug, Clone, Serialize, Deserialize, PartialEq, Eq)]
 #[serde(rename_all = "lowercase")]
 pub enum ThemeMode {
+    System,
     Light,
+    Sage,
+    Lavender,
+    Ocean,
     Dark,
+    Midnight,
+    Forest,
+    Espresso,
 }
 
 impl ThemeMode {
     pub fn as_str(&self) -> &'static str {
         match self {
+            ThemeMode::System => "system",
             ThemeMode::Light => "light",
+            ThemeMode::Sage => "sage",
+            ThemeMode::Lavender => "lavender",
+            ThemeMode::Ocean => "ocean",
             ThemeMode::Dark => "dark",
+            ThemeMode::Midnight => "midnight",
+            ThemeMode::Forest => "forest",
+            ThemeMode::Espresso => "espresso",
         }
     }
 
     pub fn from_db(value: &str) -> Self {
         match value {
+            "system" => ThemeMode::System,
+            "sage" => ThemeMode::Sage,
+            "lavender" => ThemeMode::Lavender,
+            "ocean" => ThemeMode::Ocean,
             "dark" => ThemeMode::Dark,
+            "midnight" => ThemeMode::Midnight,
+            "forest" => ThemeMode::Forest,
+            "espresso" => ThemeMode::Espresso,
             _ => ThemeMode::Light,
         }
     }
@@ -477,5 +498,16 @@ mod tests {
         ] {
             assert_eq!(Currency::from_db(code).as_str(), code);
         }
+    }
+
+    #[test]
+    fn round_trips_all_themes() {
+        for theme in [
+            "system", "light", "sage", "lavender", "ocean", "dark", "midnight", "forest",
+            "espresso",
+        ] {
+            assert_eq!(ThemeMode::from_db(theme).as_str(), theme);
+        }
+        assert_eq!(ThemeMode::from_db("unknown"), ThemeMode::Light);
     }
 }

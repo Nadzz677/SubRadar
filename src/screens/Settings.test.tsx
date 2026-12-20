@@ -4,7 +4,7 @@ import { Settings } from "./Settings";
 import { DEFAULT_SETTINGS } from "../types/subscription";
 
 describe("Settings screen", () => {
-  it("toggles Light/Dark theme, changes currency, and toggles reminder switches", async () => {
+  it("selects themes via swatch dropdown, changes currency, and toggles reminder switches", async () => {
     const onUpdateSettings = vi.fn().mockResolvedValue(undefined);
     render(
       <Settings
@@ -16,10 +16,16 @@ describe("Settings screen", () => {
       />
     );
 
-    fireEvent.click(screen.getByRole("button", { name: /^dark$/i }));
+    fireEvent.click(screen.getByRole("button", { name: "Theme" }));
+    expect(screen.getByRole("dialog", { name: "Choose a Theme" })).toBeInTheDocument();
+    expect(screen.getByRole("option", { name: "Match phone" })).toBeInTheDocument();
+    expect(screen.getByRole("option", { name: "Sage" })).toBeInTheDocument();
+    expect(screen.getByRole("option", { name: "Forest" })).toBeInTheDocument();
+
+    fireEvent.click(screen.getByRole("option", { name: "Forest" }));
     await waitFor(() => {
       expect(onUpdateSettings).toHaveBeenCalledWith(
-        expect.objectContaining({ theme: "dark" })
+        expect.objectContaining({ theme: "forest" })
       );
     });
 

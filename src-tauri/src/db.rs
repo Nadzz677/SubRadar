@@ -8,7 +8,7 @@ use crate::models::{
     BackupPayload, BillingCycle, Currency, Plan, PlanStatus, ThemeMode, UpsertPlanInput,
 };
 
-pub const CURRENT_SCHEMA_VERSION: u32 = 3;
+pub const CURRENT_SCHEMA_VERSION: u32 = 4;
 pub const MAX_BACKUP_PLANS: usize = 500;
 pub const MAX_BACKUP_ALERTS: usize = 2000;
 
@@ -208,6 +208,39 @@ pub fn run_migrations(conn: &Connection) -> Result<(), String> {
 
         let _ = conn.execute_batch("PRAGMA foreign_keys = ON;");
         tx_result?;
+    }
+
+    if applied_version < 4 {
+        let tx = conn
+            .unchecked_transaction()
+            .map_err(|e| format!("Failed to start migration v4: {e}"))?;
+
+        tx.execute_batch(
+            "CREATE TABLE IF NOT EXISTS app_settings_v4 (
+                id INTEGER PRIMARY KEY CHECK (id = 1),
+                currency TEXT NOT NULL DEFAULT 'USD' CHECK (currency IN ('USD','MYR','EUR','GBP','SGD','AUD','CAD','JPY','KRW','INR','IDR','PHP','THB')),
+                theme TEXT NOT NULL DEFAULT 'light' CHECK (theme IN ('system','light','sage','lavender','ocean','dark','midnight','forest','espresso')),
+                default_reminder_offset_days INTEGER NOT NULL DEFAULT 2 CHECK (default_reminder_offset_days >= 0),
+                reminders_enabled INTEGER NOT NULL DEFAULT 1 CHECK (reminders_enabled IN (0, 1)),
+                watch_ending_trials INTEGER NOT NULL DEFAULT 1 CHECK (watch_ending_trials IN (0, 1)),
+                onboarding_completed INTEGER NOT NULL DEFAULT 0 CHECK (onboarding_completed IN (0, 1))
+            );
+
+            INSERT INTO app_settings_v4 SELECT * FROM app_settings;
+            DROP TABLE app_settings;
+            ALTER TABLE app_settings_v4 RENAME TO app_settings;
+            INSERT OR IGNORE INTO app_settings (id) VALUES (1);",
+        )
+        .map_err(|e| format!("Failed to run migration v4: {e}"))?;
+
+        tx.execute(
+            "INSERT INTO schema_migrations (version) VALUES (?1)",
+            params![4u32],
+        )
+        .map_err(|e| format!("Failed to record migration v4: {e}"))?;
+
+        tx.commit()
+            .map_err(|e| format!("Failed to commit migration v4: {e}"))?;
     }
 
     Ok(())
@@ -901,7 +934,7 @@ mod tests {
         assert_eq!(plans[0].name, "Spotify");
         assert_eq!(plans[0].currency, Currency::Myr);
 
-        // Now new currencies like JPY must work without constraint error
+        // Now new currencies like JPY and new themes like forest must work cleanly
         upsert_plan(
             &conn,
             UpsertPlanInput {
@@ -912,5 +945,12 @@ mod tests {
         )
         .unwrap();
         assert_eq!(list_plans(&conn).unwrap().len(), 2);
+
+        let forest_settings = AppSettings {
+            theme: ThemeMode::Forest,
+            ..get_settings(&conn).unwrap()
+        };
+        update_settings(&conn, forest_settings.clone()).unwrap();
+        assert_eq!(get_settings(&conn).unwrap().theme, ThemeMode::Forest);
     }
 }

@@ -44,7 +44,47 @@ export type BillingCycle = "monthly" | "yearly";
 
 export type PlanStatus = "trial" | "active" | "canceled";
 
-export type ThemeMode = "light" | "dark";
+export type ThemeMode =
+  | "system"
+  | "light"
+  | "sage"
+  | "lavender"
+  | "ocean"
+  | "dark"
+  | "midnight"
+  | "forest"
+  | "espresso";
+
+export interface ThemeOption {
+  id: ThemeMode;
+  label: string;
+  group: "system" | "light" | "dark";
+  swatchBg: string;
+  swatchAccent: string;
+}
+
+export const THEME_OPTIONS: readonly ThemeOption[] = [
+  { id: "system", label: "Match phone", group: "system", swatchBg: "#FAF8F5", swatchAccent: "#11151E" },
+  { id: "light", label: "Cream", group: "light", swatchBg: "#FAF8F5", swatchAccent: "#1E40AF" },
+  { id: "sage", label: "Sage", group: "light", swatchBg: "#F3F6F4", swatchAccent: "#0F766E" },
+  { id: "lavender", label: "Lavender", group: "light", swatchBg: "#F7F5FC", swatchAccent: "#6D28D9" },
+  { id: "ocean", label: "Ocean", group: "light", swatchBg: "#F2F6FA", swatchAccent: "#0369A1" },
+  { id: "dark", label: "Dark", group: "dark", swatchBg: "#11151E", swatchAccent: "#3B6EF5" },
+  { id: "midnight", label: "Midnight", group: "dark", swatchBg: "#070A10", swatchAccent: "#60A5FA" },
+  { id: "forest", label: "Forest", group: "dark", swatchBg: "#0E1613", swatchAccent: "#34D399" },
+  { id: "espresso", label: "Espresso", group: "dark", swatchBg: "#171210", swatchAccent: "#E08B3A" },
+] as const;
+
+export function getThemeOption(theme: ThemeMode): ThemeOption {
+  return THEME_OPTIONS.find((item) => item.id === theme) ?? THEME_OPTIONS[1];
+}
+
+export function resolveThemeAttribute(theme: ThemeMode, prefersDark: boolean): Exclude<ThemeMode, "system"> {
+  if (theme === "system") {
+    return prefersDark ? "dark" : "light";
+  }
+  return theme;
+}
 
 export interface Plan {
   id: string;

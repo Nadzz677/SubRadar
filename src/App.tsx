@@ -32,6 +32,8 @@ import { WelcomeTour } from "./screens/WelcomeTour";
 import {
   addDaysToIsoDate,
   DEFAULT_SETTINGS,
+  getThemeOption,
+  resolveThemeAttribute,
   todayIsoLocal,
   type AlertHistoryEntry,
   type AppRoute,
@@ -121,19 +123,44 @@ export function App() {
     return () => window.clearTimeout(timer);
   }, [toast]);
 
-  // Smooth transition when toggling between Light and Dark mode.
+  // Smooth transition when changing themes (including System auto mode).
   useEffect(() => {
-    const root = document.documentElement;
-    if (lastThemeRef.current !== settings.theme) {
-      root.classList.add("theme-transitioning");
-      root.dataset.theme = settings.theme;
-      lastThemeRef.current = settings.theme;
-      const timer = window.setTimeout(() => {
-        root.classList.remove("theme-transitioning");
-      }, 360);
-      return () => window.clearTimeout(timer);
-    }
-    root.dataset.theme = settings.theme;
+    const media = window.matchMedia?.("(prefers-color-scheme: dark)");
+    const applyTheme = (animate: boolean) => {
+      const root = document.documentElement;
+      const resolved = resolveThemeAttribute(settings.theme, media?.matches ?? false);
+      if (animate) {
+        root.classList.add("theme-transitioning");
+      }
+      root.dataset.theme = resolved;
+      const meta = document.querySelector('meta[name="theme-color"]');
+      const option = getThemeOption(resolved);
+      if (meta) {
+        meta.setAttribute("content", option.swatchBg);
+      }
+      if (animate) {
+        return window.setTimeout(() => {
+          root.classList.remove("theme-transitioning");
+        }, 360);
+      }
+      return undefined;
+    };
+
+    const changed = lastThemeRef.current !== settings.theme;
+    lastThemeRef.current = settings.theme;
+    const timer = applyTheme(changed);
+
+    const onSystemChange = () => {
+      if (settings.theme === "system") {
+        applyTheme(true);
+      }
+    };
+    media?.addEventListener?.("change", onSystemChange);
+
+    return () => {
+      if (timer !== undefined) window.clearTimeout(timer);
+      media?.removeEventListener?.("change", onSystemChange);
+    };
   }, [settings.theme]);
 
   // Intercept Android Back button for in-app navigation and exit confirmation.
@@ -359,7 +386,7 @@ export function App() {
       return invokeExportBackup();
     }
     return {
-      schemaVersion: 3,
+      schemaVersion: 4,
       exportedAt: new Date().toISOString(),
       settings,
       plans,

@@ -102,8 +102,9 @@ describe("SubRadar screens & user flows", () => {
     fireEvent.click(screen.getByRole("button", { name: "Settings" }));
     expect(screen.getByText("SubRadar · v1.0.0")).toBeInTheDocument();
 
-    fireEvent.click(screen.getByRole("button", { name: /^dark$/i }));
-    expect(document.documentElement.dataset.theme).toBe("dark");
+    fireEvent.click(screen.getByRole("button", { name: "Theme" }));
+    fireEvent.click(screen.getByRole("option", { name: "Espresso" }));
+    expect(document.documentElement.dataset.theme).toBe("espresso");
     expect(document.documentElement.classList.contains("theme-transitioning")).toBe(true);
 
     const currencySelect = screen.getByLabelText("Currency") as HTMLSelectElement;

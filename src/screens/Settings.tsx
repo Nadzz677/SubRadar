@@ -7,6 +7,7 @@ import {
   Upload,
 } from "lucide-react";
 import { GitHubIcon, GoogleIcon } from "../components/BrandIcons";
+import { ThemeDropdown } from "../components/ThemeDropdown";
 import { ToggleSwitch } from "../components/ToggleSwitch";
 import { openSafeHttpsUrl } from "../lib/links";
 import {
@@ -14,7 +15,6 @@ import {
   type AppSettings,
   type BackupPayload,
   type Currency,
-  type ThemeMode,
 } from "../types/subscription";
 
 const GITHUB_URL = "https://github.com/Nadzz677";
@@ -172,24 +172,13 @@ export function Settings({
           </div>
 
           <div className="flex min-h-[58px] items-center justify-between gap-3 px-4">
-            <span className="text-sm font-medium">Theme</span>
-            <div className="grid grid-cols-2 rounded-xl bg-[var(--color-surface-muted)] p-1">
-              {(["light", "dark"] as ThemeMode[]).map((mode) => (
-                <button
-                  key={mode}
-                  type="button"
-                  onClick={() => void patch({ theme: mode })}
-                  aria-pressed={settings.theme === mode}
-                  className={`min-h-[34px] rounded-lg px-3 text-xs font-semibold capitalize transition-colors ${
-                    settings.theme === mode
-                      ? "bg-[var(--color-surface)] text-[var(--color-text)] shadow-sm"
-                      : "text-[var(--color-text-secondary)]"
-                  }`}
-                >
-                  {mode}
-                </button>
-              ))}
-            </div>
+            <label htmlFor="settings-theme" className="text-sm font-medium">
+              Theme
+            </label>
+            <ThemeDropdown
+              value={settings.theme}
+              onChange={(next) => void patch({ theme: next })}
+            />
           </div>
         </div>
       </div>

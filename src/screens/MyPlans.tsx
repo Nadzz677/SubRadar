@@ -99,7 +99,8 @@ export function MyPlans({ plans, onSelectPlan }: MyPlansProps) {
                   </span>
                 ) : plan.status === "active" ? (
                   <p className="mt-0.5 text-xs text-[var(--color-text-secondary)]">
-                    Renews {formatShortDate(plan.nextChargeDate)}
+                    {plan.billingCycle === "monthly" ? "Monthly" : "Yearly"} · Renews{" "}
+                    {formatShortDate(plan.nextChargeDate)}
                   </p>
                 ) : (
                   <p className="mt-0.5 text-xs text-[var(--color-text-secondary)]">
@@ -109,7 +110,7 @@ export function MyPlans({ plans, onSelectPlan }: MyPlansProps) {
               </div>
               <div className="flex shrink-0 items-center gap-1.5">
                 <span
-                  className={`text-[15px] font-bold ${
+                  className={`text-[15px] font-bold tabular-nums ${
                     plan.status === "canceled" ? "text-[var(--color-text-secondary)]" : ""
                   }`}
                 >

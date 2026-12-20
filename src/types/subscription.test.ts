@@ -1,9 +1,11 @@
 import { describe, expect, it } from "vitest";
 import {
   addDaysToIsoDate,
+  calculateSpendingShares,
   calculateSpendingTotals,
   daysUntilDate,
   formatCents,
+  formatRelativeDue,
   formatTimeLeft,
   monthlyEquivalentCents,
   parsePriceInputToCents,
@@ -123,6 +125,26 @@ describe("date, reminder, and URL helpers", () => {
     expect(formatTimeLeft("2026-12-19", now)).toBe("Ends today");
     expect(formatTimeLeft("2026-12-21", now)).toBe("36h left");
     expect(formatTimeLeft("2026-12-26", now)).toBe("7d left");
+    expect(formatRelativeDue("2026-12-19", now)).toBe("Past due");
+    expect(formatRelativeDue("2026-12-20", now)).toBe("Due today");
+    expect(formatRelativeDue("2026-12-21", now)).toBe("Tomorrow");
+    expect(formatRelativeDue("2026-12-25", now)).toBe("In 5 days");
+  });
+
+  it("calculates spending share percentages sorted largest-first", () => {
+    const plans: Plan[] = [
+      makePlan({ id: "1", name: "Spotify", priceCents: 990, currency: "MYR", status: "active" }),
+      makePlan({ id: "2", name: "Google One", priceCents: 2399, currency: "MYR", status: "active" }),
+      makePlan({ id: "3", name: "Canceled Plan", priceCents: 5000, currency: "MYR", status: "canceled" }),
+      makePlan({ id: "4", name: "USD Plan", priceCents: 1000, currency: "USD", status: "active" }),
+    ];
+
+    const shares = calculateSpendingShares(plans, "MYR");
+    expect(shares).toHaveLength(2);
+    expect(shares[0].name).toBe("Google One");
+    expect(shares[0].percent).toBe(71);
+    expect(shares[1].name).toBe("Spotify");
+    expect(shares[1].percent).toBe(29);
   });
 
   it("formats custom reminder offsets and enforces https:// URLs", () => {

@@ -142,3 +142,25 @@ export function getPresetByLogoData(logoData?: string | null): ServiceLogoPreset
   const id = logoData.slice(PRESET_PREFIX.length);
   return SERVICE_LOGO_PRESETS.find((item) => item.id === id) ?? null;
 }
+
+const FALLBACK_CHART_COLORS = [
+  "#60A5FA",
+  "#34D399",
+  "#FBBF24",
+  "#F472B6",
+  "#A78BFA",
+  "#38BDF8",
+] as const;
+
+/** Returns a crisp display color for a plan's share bar segment. */
+export function getPlanColor(name: string, logoData?: string | null): string {
+  const preset = getPresetByLogoData(logoData);
+  if (preset) return preset.bg;
+
+  let hash = 0;
+  for (let i = 0; i < name.length; i += 1) {
+    hash = (hash * 31 + name.charCodeAt(i)) | 0;
+  }
+  const index = Math.abs(hash) % FALLBACK_CHART_COLORS.length;
+  return FALLBACK_CHART_COLORS[index];
+}

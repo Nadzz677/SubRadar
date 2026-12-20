@@ -340,6 +340,47 @@ export function formatTimeLeft(isoDate: string, now: Date = new Date()): string 
   return `${days}d left`;
 }
 
+export function formatRelativeDue(isoDate: string, now: Date = new Date()): string {
+  const days = daysUntilDate(isoDate, now);
+  if (days < 0) return "Past due";
+  if (days === 0) return "Due today";
+  if (days === 1) return "Tomorrow";
+  return `In ${days} days`;
+}
+
+export interface SpendingShareItem {
+  planId: string;
+  name: string;
+  logoData: string | null;
+  monthlyCents: number;
+  percent: number;
+}
+
+/** Integer-cent breakdown of active plans matching the selected display currency. */
+export function calculateSpendingShares(
+  plans: Plan[],
+  displayCurrency: Currency
+): SpendingShareItem[] {
+  const eligible = plans
+    .filter((p) => p.status === "active" && p.currency === displayCurrency)
+    .map((p) => ({
+      planId: p.id,
+      name: p.name,
+      logoData: p.logoData,
+      monthlyCents: monthlyEquivalentCents(p.priceCents, p.billingCycle),
+    }))
+    .filter((p) => p.monthlyCents > 0)
+    .sort((a, b) => b.monthlyCents - a.monthlyCents);
+
+  const totalCents = eligible.reduce((sum, item) => sum + item.monthlyCents, 0);
+  if (totalCents === 0) return [];
+
+  return eligible.map((item) => ({
+    ...item,
+    percent: Math.round((item.monthlyCents * 100) / totalCents),
+  }));
+}
+
 export function formatShortDate(isoDate: string): string {
   const date = parseIsoLocalDate(isoDate);
   return date.toLocaleDateString("en-US", { month: "short", day: "numeric" });

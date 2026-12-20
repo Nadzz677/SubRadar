@@ -68,18 +68,23 @@ describe("Settings screen", () => {
     // Developer panel starts expanded with GitHub link
     expect(screen.getByText("github.com/Nadzz677")).toBeInTheDocument();
 
+    // Open What SubRadar Does
+    fireEvent.click(screen.getByRole("button", { name: /What SubRadar Does/i }));
+    expect(screen.getByText("What we provide")).toBeInTheDocument();
+    expect(screen.getByText("What we don't provide")).toBeInTheDocument();
+
     // Open Privacy & Usage
     fireEvent.click(screen.getByRole("button", { name: /Privacy & Usage/i }));
-    expect(screen.getByText(/Your plans, reminders, and notes stay on this phone/i)).toBeInTheDocument();
+    expect(screen.getByText("On-device by design")).toBeInTheDocument();
     expect(screen.queryByText("github.com/Nadzz677")).not.toBeInTheDocument();
 
     // Open Terms & Conditions
     fireEvent.click(screen.getByRole("button", { name: /Terms & Conditions/i }));
-    expect(screen.getByText(/Always double-check renewal dates/i)).toBeInTheDocument();
+    expect(screen.getByText("Personal tracking tool")).toBeInTheDocument();
 
     // Collapse Terms & Conditions
     fireEvent.click(screen.getByRole("button", { name: /Terms & Conditions/i }));
-    expect(screen.queryByText(/Always double-check renewal dates/i)).not.toBeInTheDocument();
+    expect(screen.queryByText("Personal tracking tool")).not.toBeInTheDocument();
 
     // Replay welcome tour
     fireEvent.click(screen.getByRole("button", { name: "Replay welcome tour" }));

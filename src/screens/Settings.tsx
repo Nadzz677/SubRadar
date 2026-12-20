@@ -1,9 +1,11 @@
 import { type ChangeEvent, useRef, useState } from "react";
 import {
+  Check,
   ChevronDown,
   ChevronRight,
   Download,
   ExternalLink,
+  Minus,
   Upload,
 } from "lucide-react";
 import { GitHubIcon, GoogleIcon } from "../components/BrandIcons";
@@ -15,7 +17,7 @@ import type { AppSettings, BackupPayload } from "../types/subscription";
 
 const GITHUB_URL = "https://github.com/Nadzz677";
 
-type SupportPanel = "privacy" | "terms" | "developer" | null;
+type SupportPanel = "whatwe" | "privacy" | "terms" | "developer" | null;
 
 interface SettingsProps {
   settings: AppSettings;
@@ -268,6 +270,81 @@ export function Settings({
           <div>
             <button
               type="button"
+              onClick={() => togglePanel("whatwe")}
+              aria-expanded={openPanel === "whatwe"}
+              className="flex min-h-[54px] w-full items-center justify-between px-4 text-left text-sm font-medium"
+            >
+              <span>What SubRadar Does</span>
+              {openPanel === "whatwe" ? (
+                <ChevronDown size={17} className="text-[var(--color-accent)]" />
+              ) : (
+                <ChevronRight size={17} className="text-[var(--color-text-secondary)]" />
+              )}
+            </button>
+            {openPanel === "whatwe" && (
+              <div className="space-y-4 px-4 pb-4 text-xs leading-relaxed">
+                <div className="space-y-2">
+                  <p className="font-semibold text-[var(--color-success)]">
+                    What we provide
+                  </p>
+                  <ul className="space-y-1.5 text-[var(--color-text-secondary)]">
+                    <li className="flex items-start gap-2">
+                      <Check size={14} className="mt-0.5 shrink-0 text-[var(--color-success)]" />
+                      <span>A private space on your phone to track trials, active plans, and canceled services.</span>
+                    </li>
+                    <li className="flex items-start gap-2">
+                      <Check size={14} className="mt-0.5 shrink-0 text-[var(--color-success)]" />
+                      <span>Flexible on-device reminders before a free trial or renewal charges.</span>
+                    </li>
+                    <li className="flex items-start gap-2">
+                      <Check size={14} className="mt-0.5 shrink-0 text-[var(--color-success)]" />
+                      <span>Quick entry by typing details or pasting a receipt email to prefill the form.</span>
+                    </li>
+                    <li className="flex items-start gap-2">
+                      <Check size={14} className="mt-0.5 shrink-0 text-[var(--color-success)]" />
+                      <span>Monthly and yearly spending totals with bar and pie breakdowns across 13 currencies.</span>
+                    </li>
+                    <li className="flex items-start gap-2">
+                      <Check size={14} className="mt-0.5 shrink-0 text-[var(--color-success)]" />
+                      <span>Local backup and restore files saved directly by you.</span>
+                    </li>
+                  </ul>
+                </div>
+
+                <div className="space-y-2 border-t border-[var(--color-border)] pt-3">
+                  <p className="font-semibold text-[var(--color-text)]">
+                    What we don&apos;t provide
+                  </p>
+                  <ul className="space-y-1.5 text-[var(--color-text-secondary)]">
+                    <li className="flex items-start gap-2">
+                      <Minus size={14} className="mt-0.5 shrink-0 text-[var(--color-text-secondary)]" />
+                      <span>No bank, card, or email inbox connections, and no automatic transaction scanning.</span>
+                    </li>
+                    <li className="flex items-start gap-2">
+                      <Minus size={14} className="mt-0.5 shrink-0 text-[var(--color-text-secondary)]" />
+                      <span>SubRadar cannot cancel a subscription for you—you confirm cancellation directly with each provider.</span>
+                    </li>
+                    <li className="flex items-start gap-2">
+                      <Minus size={14} className="mt-0.5 shrink-0 text-[var(--color-text-secondary)]" />
+                      <span>No automatic exchange-rate conversion between different currencies.</span>
+                    </li>
+                    <li className="flex items-start gap-2">
+                      <Minus size={14} className="mt-0.5 shrink-0 text-[var(--color-text-secondary)]" />
+                      <span>No refunds, billing dispute handling, or financial advice.</span>
+                    </li>
+                    <li className="flex items-start gap-2">
+                      <Minus size={14} className="mt-0.5 shrink-0 text-[var(--color-text-secondary)]" />
+                      <span>No built-in cloud sync yet (Google Account sign-in is reserved for a future update).</span>
+                    </li>
+                  </ul>
+                </div>
+              </div>
+            )}
+          </div>
+
+          <div>
+            <button
+              type="button"
               onClick={() => togglePanel("privacy")}
               aria-expanded={openPanel === "privacy"}
               className="flex min-h-[54px] w-full items-center justify-between px-4 text-left text-sm font-medium"
@@ -280,11 +357,39 @@ export function Settings({
               )}
             </button>
             {openPanel === "privacy" && (
-              <p className="px-4 pb-4 text-xs leading-relaxed text-[var(--color-text-secondary)]">
-                Your plans, reminders, and notes stay on this phone. SubRadar does not
-                require an account, does not connect to your bank, and never sends your
-                pasted emails anywhere.
-              </p>
+              <div className="space-y-3 px-4 pb-4 text-xs leading-relaxed text-[var(--color-text-secondary)]">
+                <div>
+                  <p className="font-semibold text-[var(--color-text)]">On-device by design</p>
+                  <p className="mt-0.5">
+                    Your plans, notes, reminder schedules, alert history, and custom logo photos
+                    are stored solely on your device inside SubRadar&apos;s private app storage.
+                  </p>
+                </div>
+                <div>
+                  <p className="font-semibold text-[var(--color-text)]">No accounts, ads, or tracking</p>
+                  <p className="mt-0.5">
+                    SubRadar requires no login, asks for no bank or card details, displays no
+                    advertising, and collects no personal analytics or usage telemetry.
+                  </p>
+                </div>
+                <div>
+                  <p className="font-semibold text-[var(--color-text)]">Pasted receipt text</p>
+                  <p className="mt-0.5">
+                    When you paste a receipt email to auto-fill a plan, SubRadar reads it locally
+                    on your phone. The raw email text is never sent to any server and is cleared
+                    as soon as you leave the form.
+                  </p>
+                </div>
+                <div>
+                  <p className="font-semibold text-[var(--color-text)]">Links, permissions &amp; backups</p>
+                  <p className="mt-0.5">
+                    Cancel links open only secure https:// pages in your default browser.
+                    Notification permission is used solely for your chosen reminders. Backup files
+                    are saved only when you tap Backup and contain a plain copy of your saved data
+                    for your own safekeeping.
+                  </p>
+                </div>
+              </div>
             )}
           </div>
 
@@ -303,10 +408,41 @@ export function Settings({
               )}
             </button>
             {openPanel === "terms" && (
-              <p className="px-4 pb-4 text-xs leading-relaxed text-[var(--color-text-secondary)]">
-                SubRadar helps you track upcoming charges and free trials. Always double-check
-                renewal dates and cancellation confirmation emails directly with each service.
-              </p>
+              <div className="space-y-3 px-4 pb-4 text-xs leading-relaxed text-[var(--color-text-secondary)]">
+                <div>
+                  <p className="font-semibold text-[var(--color-text)]">Personal tracking tool</p>
+                  <p className="mt-0.5">
+                    SubRadar is provided as a personal organization and reminder aid to help you
+                    review recurring expenses and free trials. It is not a bank, payment processor,
+                    or financial advisor.
+                  </p>
+                </div>
+                <div>
+                  <p className="font-semibold text-[var(--color-text)]">Your responsibility to verify</p>
+                  <p className="mt-0.5">
+                    Because prices, taxes, renewal cycles, and trial deadlines can change at any
+                    time, you remain responsible for verifying billing details and cancellation
+                    confirmations directly with each service provider.
+                  </p>
+                </div>
+                <div>
+                  <p className="font-semibold text-[var(--color-text)]">Reminder delivery</p>
+                  <p className="mt-0.5">
+                    Local alerts depend on your phone&apos;s notification permissions, battery
+                    optimization rules, and system clock. Timely delivery cannot be guaranteed
+                    if your device restricts background alerts or is powered off.
+                  </p>
+                </div>
+                <div>
+                  <p className="font-semibold text-[var(--color-text)]">Third-party services &amp; backups</p>
+                  <p className="mt-0.5">
+                    Service names, logos, and external cancellation websites belong to their
+                    respective owners, and SubRadar is not affiliated with them. The app is
+                    offered &ldquo;as is&rdquo; without warranty; consider keeping periodic local
+                    backups before changing phones or uninstalling.
+                  </p>
+                </div>
+              </div>
             )}
           </div>
 

@@ -19,9 +19,14 @@ describe("AddPlan screen", () => {
     expect(screen.getByRole("alert")).toHaveTextContent("Please enter a service name.");
     expect(onSave).not.toHaveBeenCalled();
 
-    // 2. Invalid price
+    // 2. Illogical price characters are sanitized live
     fireEvent.change(screen.getByLabelText("Service Name"), { target: { value: "Netflix" } });
-    fireEvent.change(screen.getByLabelText(/Price/), { target: { value: "invalid" } });
+    const priceInput = screen.getByLabelText(/Price/);
+    fireEvent.change(priceInput, { target: { value: "6.....00" } });
+    expect(priceInput).toHaveValue("6.00");
+
+    fireEvent.change(priceInput, { target: { value: "invalid" } });
+    expect(priceInput).toHaveValue("");
     fireEvent.click(screen.getByRole("button", { name: "Save Plan" }));
     expect(screen.getByRole("alert")).toHaveTextContent("Please enter a valid price");
     expect(onSave).not.toHaveBeenCalled();

@@ -153,6 +153,28 @@ export function formatCents(priceCents: number, currency: Currency): string {
   return `${negative ? "-" : ""}${meta.symbol}${wholeFormatted}.${fraction}`;
 }
 
+/**
+ * Sanitizes live user input for a decimal price field:
+ * keeps only digits and a single decimal point, caps at 7 whole digits
+ * and 2 decimal places, and prevents values like "6.....00" or "10.999".
+ */
+export function sanitizePriceInput(raw: string): string {
+  const filtered = raw.replace(/[^0-9.]/g, "");
+  if (!filtered) return "";
+
+  const dotIndex = filtered.indexOf(".");
+  if (dotIndex === -1) {
+    const trimmed = filtered.replace(/^0+(?=\d)/, "");
+    return trimmed.slice(0, 7);
+  }
+
+  const wholeRaw = filtered.slice(0, dotIndex);
+  const fracRaw = filtered.slice(dotIndex + 1).replace(/\./g, "");
+  const whole = wholeRaw === "" ? "0" : wholeRaw.replace(/^0+(?=\d)/, "").slice(0, 7);
+  const frac = fracRaw.slice(0, 2);
+  return `${whole}.${frac}`;
+}
+
 /** Parse a user price string (e.g., "10.99", "$10.99", "RM 29.9") into integer cents. */
 export function parsePriceInputToCents(raw: string): number | null {
   const cleaned = raw

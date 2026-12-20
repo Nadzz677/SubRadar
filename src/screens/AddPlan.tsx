@@ -13,6 +13,7 @@ import {
   getCurrencyMeta,
   parsePriceInputToCents,
   reminderOffsetLabel,
+  sanitizePriceInput,
   todayIsoLocal,
   validateHttpsUrl,
   type AppSettings,
@@ -362,8 +363,15 @@ export function AddPlan({
                 id="plan-price"
                 type="text"
                 inputMode="decimal"
+                maxLength={10}
                 value={priceInput}
-                onChange={(e) => setPriceInput(e.target.value)}
+                onChange={(e) => setPriceInput(sanitizePriceInput(e.target.value))}
+                onBlur={() => {
+                  const cents = parsePriceInputToCents(priceInput);
+                  if (cents !== null) {
+                    setPriceInput(centsToInputValue(cents));
+                  }
+                }}
                 placeholder="10.99"
                 className="min-h-[48px] w-full rounded-[var(--radius-control)] border border-[var(--color-border)] bg-[var(--color-surface)] px-3.5 text-sm font-medium text-[var(--color-text)] placeholder:text-[var(--color-text-secondary)] focus:border-[var(--color-accent)] focus:outline-none"
               />

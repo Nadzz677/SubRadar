@@ -8,6 +8,7 @@ import {
   monthlyEquivalentCents,
   parsePriceInputToCents,
   reminderOffsetLabel,
+  sanitizePriceInput,
   todayIsoLocal,
   validateHttpsUrl,
   yearlyEquivalentCents,
@@ -96,6 +97,16 @@ describe("integer-cent money math", () => {
     expect(parsePriceInputToCents("-5.00")).toBeNull();
     expect(parsePriceInputToCents("10.999")).toBeNull();
     expect(parsePriceInputToCents("abc")).toBeNull();
+  });
+
+  it("sanitizes illogical live price typing cleanly", () => {
+    expect(sanitizePriceInput("6.....00")).toBe("6.00");
+    expect(sanitizePriceInput("10.999")).toBe("10.99");
+    expect(sanitizePriceInput(".99")).toBe("0.99");
+    expect(sanitizePriceInput("007")).toBe("7");
+    expect(sanitizePriceInput("0.50")).toBe("0.50");
+    expect(sanitizePriceInput("12a.3b4c5")).toBe("12.34");
+    expect(sanitizePriceInput("abc")).toBe("");
   });
 });
 

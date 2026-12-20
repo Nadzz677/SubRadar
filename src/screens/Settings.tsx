@@ -17,12 +17,6 @@ import {
   type ThemeMode,
 } from "../types/subscription";
 
-const OFFSET_PRESETS = [
-  { label: "1 day", days: 1 },
-  { label: "2 days", days: 2 },
-  { label: "1 week", days: 7 },
-] as const;
-
 const GITHUB_URL = "https://github.com/Nadzz677";
 
 type SupportPanel = "privacy" | "terms" | "developer" | null;
@@ -42,10 +36,6 @@ export function Settings({
   onExportBackup,
   onImportBackup,
 }: SettingsProps) {
-  const isPreset = OFFSET_PRESETS.some(
-    (p) => p.days === settings.defaultReminderOffsetDays
-  );
-  const [customMode, setCustomMode] = useState(!isPreset);
   const [openPanel, setOpenPanel] = useState<SupportPanel>("developer");
   const [statusMessage, setStatusMessage] = useState<string | null>(null);
   const [errorMessage, setErrorMessage] = useState<string | null>(null);
@@ -137,70 +127,6 @@ export function Settings({
           Reminders
         </h2>
         <div className="divide-y divide-[var(--color-border)] rounded-[var(--radius-card)] border border-[var(--color-border)] bg-[var(--color-surface)] shadow-[var(--shadow-card)]">
-          <div className="space-y-3 p-4">
-            <div className="grid grid-cols-4 gap-1 rounded-[var(--radius-control)] bg-[var(--color-surface-muted)] p-1">
-              {OFFSET_PRESETS.map((preset) => {
-                const selected =
-                  !customMode && settings.defaultReminderOffsetDays === preset.days;
-                return (
-                  <button
-                    key={preset.days}
-                    type="button"
-                    onClick={() => {
-                      setCustomMode(false);
-                      void patch({ defaultReminderOffsetDays: preset.days });
-                    }}
-                    className={`min-h-[40px] rounded-xl text-xs font-semibold transition-colors ${
-                      selected
-                        ? "bg-[var(--color-surface)] text-[var(--color-text)] shadow-sm"
-                        : "text-[var(--color-text-secondary)]"
-                    }`}
-                  >
-                    {preset.label}
-                  </button>
-                );
-              })}
-              <button
-                type="button"
-                onClick={() => setCustomMode(true)}
-                className={`min-h-[40px] rounded-xl text-xs font-semibold transition-colors ${
-                  customMode
-                    ? "bg-[var(--color-surface)] text-[var(--color-text)] shadow-sm"
-                    : "text-[var(--color-text-secondary)]"
-                }`}
-              >
-                Custom
-              </button>
-            </div>
-
-            {customMode && (
-              <div className="flex min-h-[44px] items-center justify-between rounded-[var(--radius-control)] bg-[var(--color-bg)] px-3 text-sm">
-                <span className="text-[var(--color-text-secondary)]">Default timing</span>
-                <div className="flex items-center gap-1.5">
-                  <input
-                    type="number"
-                    min={0}
-                    max={365}
-                    aria-label="Custom default reminder days"
-                    value={settings.defaultReminderOffsetDays}
-                    onChange={(e) => {
-                      const val = Number.parseInt(e.target.value, 10);
-                      if (Number.isFinite(val)) {
-                        void patch({
-                          defaultReminderOffsetDays: Math.max(0, Math.min(365, val)),
-                        });
-                      }
-                    }}
-                    className="w-16 rounded-lg border border-[var(--color-border)] bg-[var(--color-surface)] px-2 py-1 text-right text-sm font-semibold focus:outline-none"
-                  />
-                  <span className="text-xs text-[var(--color-text-secondary)]">
-                    days before
-                  </span>
-                </div>
-              </div>
-            )}
-          </div>
-
           <div className="flex min-h-[58px] items-center justify-between gap-3 px-4">
             <span className="text-sm font-medium">Trial &amp; renewal alerts</span>
             <ToggleSwitch

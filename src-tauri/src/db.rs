@@ -5,6 +5,7 @@ use rusqlite::{params, Connection};
 
 pub const CURRENT_SCHEMA_VERSION: u32 = 1;
 
+#[allow(dead_code)]
 pub struct DbState(pub Mutex<Connection>);
 
 /// Opens (or creates) the local database and applies pending schema migrations.

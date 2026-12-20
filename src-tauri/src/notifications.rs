@@ -1,10 +1,13 @@
 use crate::models::Plan;
 
 /// Android notification channel identifier for SubRadar reminders.
+#[allow(dead_code)]
 pub const REMINDERS_CHANNEL_ID: &str = "subradar_reminders";
+#[allow(dead_code)]
 pub const REMINDERS_CHANNEL_NAME: &str = "Plan & Trial Reminders";
 
 /// Describes a reminder scheduled on device for a specific plan.
+#[allow(dead_code)]
 #[derive(Debug, Clone, PartialEq, Eq)]
 pub struct ReminderRequest {
     pub plan_id: String,
@@ -16,6 +19,7 @@ pub struct ReminderRequest {
 
 /// Builds a reminder request stub using the plan's custom offset days.
 /// Native scheduling via `tauri-plugin-notification` will be wired in a later phase.
+#[allow(dead_code)]
 pub fn build_reminder_request(plan: &Plan) -> Option<ReminderRequest> {
     if !plan.reminder_enabled {
         return None;
@@ -34,6 +38,7 @@ pub fn build_reminder_request(plan: &Plan) -> Option<ReminderRequest> {
 }
 
 /// Stub for scheduling or updating local reminders for a plan.
+#[allow(dead_code)]
 pub fn schedule_plan_reminder(_plan: &Plan) -> Result<(), String> {
     Ok(())
 }

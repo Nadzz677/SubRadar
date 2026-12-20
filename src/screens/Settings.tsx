@@ -223,9 +223,6 @@ export function Settings({
                 Sign in
               </button>
             </div>
-            <p className="pt-1 text-xs text-[var(--color-text-secondary)]">
-              Optional · Saved to your own Google Drive
-            </p>
           </div>
 
           <div className="space-y-3 p-4">

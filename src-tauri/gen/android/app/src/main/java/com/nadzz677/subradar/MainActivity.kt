@@ -1,6 +1,7 @@
 package com.nadzz677.subradar
 
 import android.os.Bundle
+import android.view.View
 import android.webkit.JavascriptInterface
 import android.webkit.WebView
 import androidx.activity.OnBackPressedCallback
@@ -22,6 +23,7 @@ class MainActivity : TauriActivity() {
   override fun onWebViewCreate(webView: WebView) {
     super.onWebViewCreate(webView)
     appWebView = webView
+    webView.overScrollMode = View.OVER_SCROLL_NEVER
     webView.addJavascriptInterface(SubRadarBridge(), "SubRadarAndroid")
   }
 

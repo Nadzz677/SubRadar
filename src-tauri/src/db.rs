@@ -770,4 +770,147 @@ mod tests {
         update_settings(&conn, updated_settings.clone()).unwrap();
         assert_eq!(get_settings(&conn).unwrap(), updated_settings);
     }
+
+    #[test]
+    fn upsert_updates_existing_plan_and_dismisses_alert_history() {
+        let conn = Connection::open_in_memory().expect("in-memory db");
+        conn.execute_batch("PRAGMA foreign_keys = ON;").unwrap();
+        run_migrations(&conn).expect("migrations");
+
+        let created = upsert_plan(&conn, sample_input("ChatGPT", PlanStatus::Active)).unwrap();
+        let initial_alerts = list_alert_history(&conn).unwrap();
+        assert_eq!(initial_alerts.len(), 1);
+        assert_eq!(initial_alerts[0].status, "scheduled");
+
+        // Update price and reminder offset
+        let updated = upsert_plan(
+            &conn,
+            UpsertPlanInput {
+                id: Some(created.id.clone()),
+                price_cents: 2000,
+                reminder_offset_days: 5,
+                currency: Currency::Eur,
+                ..sample_input("ChatGPT Plus", PlanStatus::Active)
+            },
+        )
+        .unwrap();
+
+        assert_eq!(updated.id, created.id);
+        assert_eq!(updated.name, "ChatGPT Plus");
+        assert_eq!(updated.price_cents, 2000);
+        assert_eq!(updated.currency, Currency::Eur);
+
+        // Previous scheduled alert is marked canceled, new one is scheduled for 5 days before
+        let alerts = list_alert_history(&conn).unwrap();
+        assert_eq!(alerts.len(), 2);
+        let active_alert = alerts.iter().find(|a| a.status == "scheduled").unwrap();
+        assert_eq!(active_alert.scheduled_for, "2026-12-19T09:00:00");
+
+        dismiss_alert(&conn, &active_alert.id).unwrap();
+        let after_dismiss = list_alert_history(&conn).unwrap();
+        assert!(after_dismiss.iter().any(|a| a.id == active_alert.id && a.status == "dismissed"));
+        assert!(dismiss_alert(&conn, "missing-alert").is_err());
+        assert!(delete_plan(&conn, "missing-plan").is_err());
+    }
+
+    #[test]
+    fn import_backup_rejects_corrupt_payloads_without_wiping_existing_data() {
+        let conn = Connection::open_in_memory().expect("in-memory db");
+        conn.execute_batch("PRAGMA foreign_keys = ON;").unwrap();
+        run_migrations(&conn).expect("migrations");
+
+        let saved = upsert_plan(&conn, sample_input("Spotify", PlanStatus::Active)).unwrap();
+        let valid_backup = export_backup(&conn).unwrap();
+
+        // 1. Unsupported schema version
+        let mut bad_version = valid_backup.clone();
+        bad_version.schema_version = CURRENT_SCHEMA_VERSION + 1;
+        assert!(import_backup(&conn, bad_version).is_err());
+
+        // 2. Non-https cancel URL inside backup
+        let mut bad_url = valid_backup.clone();
+        bad_url.plans[0].cancel_url = Some("http://insecure.example/cancel".to_string());
+        assert!(import_backup(&conn, bad_url).is_err());
+
+        // 3. Negative price
+        let mut bad_price = valid_backup.clone();
+        bad_price.plans[0].price_cents = -50;
+        assert!(import_backup(&conn, bad_price).is_err());
+
+        // 4. Invalid alert status
+        let mut bad_alert = valid_backup.clone();
+        bad_alert.alert_history[0].status = "corrupted_status".to_string();
+        assert!(import_backup(&conn, bad_alert).is_err());
+
+        // Existing plan must still be untouched after every failed import attempt
+        let remaining = list_plans(&conn).unwrap();
+        assert_eq!(remaining.len(), 1);
+        assert_eq!(remaining[0].id, saved.id);
+    }
+
+    #[test]
+    fn migration_v1_upgrades_cleanly_to_v3_preserving_plans() {
+        let conn = Connection::open_in_memory().expect("in-memory db");
+        conn.execute_batch(
+            "CREATE TABLE schema_migrations (version INTEGER PRIMARY KEY, applied_at TEXT NOT NULL DEFAULT (datetime('now')));
+             CREATE TABLE plans (
+                 id TEXT PRIMARY KEY,
+                 name TEXT NOT NULL,
+                 price_cents INTEGER NOT NULL CHECK (price_cents >= 0),
+                 currency TEXT NOT NULL CHECK (currency IN ('USD', 'MYR')),
+                 billing_cycle TEXT NOT NULL CHECK (billing_cycle IN ('monthly', 'yearly')),
+                 status TEXT NOT NULL CHECK (status IN ('trial', 'active', 'canceled')),
+                 next_charge_date TEXT NOT NULL,
+                 reminder_offset_days INTEGER NOT NULL DEFAULT 2 CHECK (reminder_offset_days >= 0),
+                 reminder_enabled INTEGER NOT NULL DEFAULT 1 CHECK (reminder_enabled IN (0, 1)),
+                 cancel_url TEXT,
+                 logo_data TEXT,
+                 notes TEXT NOT NULL DEFAULT '',
+                 created_at TEXT NOT NULL DEFAULT (datetime('now')),
+                 updated_at TEXT NOT NULL DEFAULT (datetime('now'))
+             );
+             CREATE TABLE app_settings (
+                 id INTEGER PRIMARY KEY CHECK (id = 1),
+                 currency TEXT NOT NULL DEFAULT 'USD' CHECK (currency IN ('USD', 'MYR')),
+                 theme TEXT NOT NULL DEFAULT 'light' CHECK (theme IN ('light', 'dark')),
+                 default_reminder_offset_days INTEGER NOT NULL DEFAULT 2 CHECK (default_reminder_offset_days >= 0),
+                 reminders_enabled INTEGER NOT NULL DEFAULT 1 CHECK (reminders_enabled IN (0, 1)),
+                 watch_ending_trials INTEGER NOT NULL DEFAULT 1 CHECK (watch_ending_trials IN (0, 1)),
+                 onboarding_completed INTEGER NOT NULL DEFAULT 0 CHECK (onboarding_completed IN (0, 1))
+             );
+             CREATE TABLE alert_history (
+                 id TEXT PRIMARY KEY,
+                 plan_id TEXT NOT NULL,
+                 plan_name TEXT NOT NULL,
+                 scheduled_for TEXT NOT NULL,
+                 sent_at TEXT,
+                 status TEXT NOT NULL CHECK (status IN ('scheduled', 'sent', 'canceled')),
+                 FOREIGN KEY (plan_id) REFERENCES plans (id) ON DELETE CASCADE
+             );
+             INSERT INTO schema_migrations (version) VALUES (1);
+             INSERT INTO app_settings (id, currency) VALUES (1, 'MYR');
+             INSERT INTO plans (id, name, price_cents, currency, billing_cycle, status, next_charge_date)
+             VALUES ('legacy-1', 'Spotify', 1590, 'MYR', 'monthly', 'active', '2026-12-25');",
+        )
+        .unwrap();
+
+        run_migrations(&conn).expect("upgrade v1 -> v3");
+
+        let plans = list_plans(&conn).unwrap();
+        assert_eq!(plans.len(), 1);
+        assert_eq!(plans[0].name, "Spotify");
+        assert_eq!(plans[0].currency, Currency::Myr);
+
+        // Now new currencies like JPY must work without constraint error
+        upsert_plan(
+            &conn,
+            UpsertPlanInput {
+                currency: Currency::Jpy,
+                price_cents: 98000,
+                ..sample_input("Tokyo Cloud", PlanStatus::Active)
+            },
+        )
+        .unwrap();
+        assert_eq!(list_plans(&conn).unwrap().len(), 2);
+    }
 }

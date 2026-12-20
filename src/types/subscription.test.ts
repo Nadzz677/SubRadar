@@ -1,0 +1,129 @@
+import { describe, expect, it } from "vitest";
+import {
+  addDaysToIsoDate,
+  calculateSpendingTotals,
+  daysUntilDate,
+  formatCents,
+  formatTimeLeft,
+  monthlyEquivalentCents,
+  parsePriceInputToCents,
+  reminderOffsetLabel,
+  todayIsoLocal,
+  validateHttpsUrl,
+  yearlyEquivalentCents,
+  type Plan,
+} from "./subscription";
+
+function makePlan(overrides: Partial<Plan>): Plan {
+  return {
+    id: overrides.id ?? "p-1",
+    name: overrides.name ?? "Example",
+    priceCents: overrides.priceCents ?? 1000,
+    currency: overrides.currency ?? "USD",
+    billingCycle: overrides.billingCycle ?? "monthly",
+    status: overrides.status ?? "active",
+    nextChargeDate: overrides.nextChargeDate ?? addDaysToIsoDate(todayIsoLocal(), 3),
+    reminderOffsetDays: overrides.reminderOffsetDays ?? 2,
+    reminderEnabled: overrides.reminderEnabled ?? true,
+    cancelUrl: overrides.cancelUrl ?? null,
+    logoData: overrides.logoData ?? null,
+    notes: overrides.notes ?? "",
+    createdAt: "2026-12-01T00:00:00Z",
+    updatedAt: "2026-12-01T00:00:00Z",
+  };
+}
+
+describe("integer-cent money math", () => {
+  it("avoids floating-point drift (0.10 + 0.20 === 0.30)", () => {
+    const a = parsePriceInputToCents("0.10");
+    const b = parsePriceInputToCents("0.20");
+    expect(a).toBe(10);
+    expect(b).toBe(20);
+    expect((a ?? 0) + (b ?? 0)).toBe(30);
+    expect(formatCents((a ?? 0) + (b ?? 0), "USD")).toBe("$0.30");
+  });
+
+  it("calculates monthly and yearly equivalents with integer rounding", () => {
+    expect(monthlyEquivalentCents(12000, "yearly")).toBe(1000);
+    expect(monthlyEquivalentCents(1000, "yearly")).toBe(83);
+    expect(yearlyEquivalentCents(1099, "monthly")).toBe(13188);
+    expect(yearlyEquivalentCents(5999, "yearly")).toBe(5999);
+  });
+
+  it("excludes canceled and trial plans from active spending totals", () => {
+    const plans: Plan[] = [
+      makePlan({ id: "1", priceCents: 1099, status: "active", billingCycle: "monthly" }),
+      makePlan({ id: "2", priceCents: 12000, status: "active", billingCycle: "yearly" }),
+      makePlan({ id: "3", priceCents: 9999, status: "canceled" }),
+      makePlan({
+        id: "4",
+        priceCents: 499,
+        status: "trial",
+        nextChargeDate: addDaysToIsoDate(todayIsoLocal(), 2),
+      }),
+      makePlan({
+        id: "5",
+        priceCents: 1590,
+        currency: "MYR",
+        status: "active",
+      }),
+    ];
+
+    const totals = calculateSpendingTotals(plans, "USD");
+    expect(totals.monthlyCents).toBe(2099); // $10.99 + ($120/12 = $10.00)
+    expect(totals.yearlyCents).toBe(25188); // 2099 * 12
+    expect(totals.activeCount).toBe(3); // excludes canceled + trial
+    expect(totals.endingSoonTrialsCount).toBe(1);
+    expect(totals.otherCurrencyCount).toBe(1); // MYR plan counted separately
+  });
+
+  it("formats USD, MYR, EUR, GBP, SGD, and zero-decimal JPY accurately", () => {
+    expect(formatCents(4897, "USD")).toBe("$48.97");
+    expect(formatCents(2990, "MYR")).toBe("RM 29.90");
+    expect(formatCents(1250, "EUR")).toBe("€12.50");
+    expect(formatCents(999, "GBP")).toBe("£9.99");
+    expect(formatCents(1890, "SGD")).toBe("S$18.90");
+    expect(formatCents(150000, "JPY")).toBe("¥1,500");
+    expect(formatCents(150050, "JPY")).toBe("¥1,500.50");
+  });
+
+  it("parses valid price inputs and rejects invalid strings", () => {
+    expect(parsePriceInputToCents("10.99")).toBe(1099);
+    expect(parsePriceInputToCents("$10.99")).toBe(1099);
+    expect(parsePriceInputToCents("RM 29.9")).toBe(2990);
+    expect(parsePriceInputToCents("1,200.50")).toBe(120050);
+    expect(parsePriceInputToCents("")).toBeNull();
+    expect(parsePriceInputToCents("-5.00")).toBeNull();
+    expect(parsePriceInputToCents("10.999")).toBeNull();
+    expect(parsePriceInputToCents("abc")).toBeNull();
+  });
+});
+
+describe("date, reminder, and URL helpers", () => {
+  it("rolls across month-end, leap year, and year-end cleanly", () => {
+    expect(addDaysToIsoDate("2026-03-01", -1)).toBe("2026-02-28");
+    expect(addDaysToIsoDate("2024-03-01", -1)).toBe("2024-02-29");
+    expect(addDaysToIsoDate("2026-12-31", 1)).toBe("2027-01-01");
+    expect(daysUntilDate("2026-12-24", new Date(2026, 11, 20))).toBe(4);
+  });
+
+  it("formats time-left labels deterministically", () => {
+    const now = new Date(2026, 11, 20, 12, 0, 0);
+    expect(formatTimeLeft("2026-12-19", now)).toBe("Ends today");
+    expect(formatTimeLeft("2026-12-21", now)).toBe("36h left");
+    expect(formatTimeLeft("2026-12-26", now)).toBe("7d left");
+  });
+
+  it("formats custom reminder offsets and enforces https:// URLs", () => {
+    expect(reminderOffsetLabel(0)).toBe("Same day");
+    expect(reminderOffsetLabel(1)).toBe("1 day before");
+    expect(reminderOffsetLabel(3)).toBe("3 days before");
+    expect(reminderOffsetLabel(7)).toBe("1 week before");
+    expect(reminderOffsetLabel(14)).toBe("14 days before");
+
+    expect(validateHttpsUrl("https://netflix.com/cancel")).toBeNull();
+    expect(validateHttpsUrl("http://netflix.com/cancel")).not.toBeNull();
+    expect(validateHttpsUrl("javascript:alert(1)")).not.toBeNull();
+    expect(validateHttpsUrl("https://bad host.com")).not.toBeNull();
+  });
+});

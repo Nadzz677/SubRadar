@@ -1,0 +1,81 @@
+import { fireEvent, render, screen, waitFor } from "@testing-library/react";
+import { describe, expect, it, vi } from "vitest";
+import { Settings } from "./Settings";
+import { DEFAULT_SETTINGS } from "../types/subscription";
+
+describe("Settings screen", () => {
+  it("toggles Light/Dark theme, changes currency, and toggles reminder switches", async () => {
+    const onUpdateSettings = vi.fn().mockResolvedValue(undefined);
+    render(
+      <Settings
+        settings={DEFAULT_SETTINGS}
+        onUpdateSettings={onUpdateSettings}
+        onReplayTour={vi.fn()}
+        onExportBackup={vi.fn()}
+        onImportBackup={vi.fn()}
+      />
+    );
+
+    fireEvent.click(screen.getByRole("button", { name: /^dark$/i }));
+    await waitFor(() => {
+      expect(onUpdateSettings).toHaveBeenCalledWith(
+        expect.objectContaining({ theme: "dark" })
+      );
+    });
+
+    fireEvent.change(screen.getByLabelText("Currency"), { target: { value: "MYR" } });
+    await waitFor(() => {
+      expect(onUpdateSettings).toHaveBeenCalledWith(
+        expect.objectContaining({ currency: "MYR" })
+      );
+    });
+
+    fireEvent.click(screen.getByRole("switch", { name: "Trial and renewal alerts" }));
+    await waitFor(() => {
+      expect(onUpdateSettings).toHaveBeenCalledWith(
+        expect.objectContaining({ remindersEnabled: false })
+      );
+    });
+
+    fireEvent.click(screen.getByRole("switch", { name: "Watch for ending trials" }));
+    await waitFor(() => {
+      expect(onUpdateSettings).toHaveBeenCalledWith(
+        expect.objectContaining({ watchEndingTrials: false })
+      );
+    });
+  });
+
+  it("expands and collapses About & Support accordions and replays welcome tour", () => {
+    const onReplayTour = vi.fn();
+    render(
+      <Settings
+        settings={DEFAULT_SETTINGS}
+        onUpdateSettings={vi.fn().mockResolvedValue(undefined)}
+        onReplayTour={onReplayTour}
+        onExportBackup={vi.fn()}
+        onImportBackup={vi.fn()}
+      />
+    );
+
+    // Developer panel starts expanded with GitHub link
+    expect(screen.getByText("github.com/Nadzz677")).toBeInTheDocument();
+
+    // Open Privacy & Usage
+    fireEvent.click(screen.getByRole("button", { name: /Privacy & Usage/i }));
+    expect(screen.getByText(/Your plans, reminders, and notes stay on this phone/i)).toBeInTheDocument();
+    expect(screen.queryByText("github.com/Nadzz677")).not.toBeInTheDocument();
+
+    // Open Terms & Conditions
+    fireEvent.click(screen.getByRole("button", { name: /Terms & Conditions/i }));
+    expect(screen.getByText(/Always double-check renewal dates/i)).toBeInTheDocument();
+
+    // Collapse Terms & Conditions
+    fireEvent.click(screen.getByRole("button", { name: /Terms & Conditions/i }));
+    expect(screen.queryByText(/Always double-check renewal dates/i)).not.toBeInTheDocument();
+
+    // Replay welcome tour
+    fireEvent.click(screen.getByRole("button", { name: "Replay welcome tour" }));
+    expect(onReplayTour).toHaveBeenCalledTimes(1);
+    expect(screen.getByText("SubRadar · v1.0.0")).toBeInTheDocument();
+  });
+});

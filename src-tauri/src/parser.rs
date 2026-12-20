@@ -470,7 +470,89 @@ mod tests {
         assert_eq!(draft.name.as_deref(), Some("Notion"));
         assert_eq!(draft.price_cents, Some(1250));
         assert_eq!(draft.currency, Some(Currency::Eur));
+        assert_eq!(draft.billing_cycle, Some(BillingCycle::Monthly));
+        assert_eq!(draft.status, Some(PlanStatus::Active));
         assert_eq!(draft.next_charge_date.as_deref(), Some("2027-01-24"));
         assert!(draft.warnings.is_empty());
+    }
+
+    #[test]
+    fn handles_malformed_and_partial_dates() {
+        let invalid_iso = parse_receipt_with_today(
+            "Spotify receipt for $11.99/mo on 2026-13-45.",
+            (2026, 12, 20),
+        )
+        .expect("draft");
+        assert_eq!(invalid_iso.name.as_deref(), Some("Spotify"));
+        assert_eq!(invalid_iso.price_cents, Some(1199));
+        assert_eq!(invalid_iso.next_charge_date, None);
+
+        let invalid_feb = parse_receipt_with_today(
+            "iCloud+ renews Feb 30, 2026 at $0.99/mo.",
+            (2026, 1, 10),
+        )
+        .expect("draft");
+        assert_eq!(invalid_feb.next_charge_date, None);
+
+        let partial_month = parse_receipt_with_today(
+            "ChatGPT renewal in Dec for $20.00 monthly.",
+            (2026, 12, 20),
+        )
+        .expect("draft");
+        assert_eq!(partial_month.name.as_deref(), Some("ChatGPT"));
+        assert_eq!(partial_month.next_charge_date, None);
+    }
+
+    #[test]
+    fn handles_missing_price_and_multiple_prices_safely() {
+        let no_price = parse_receipt_with_today(
+            "Welcome to Figma! Your free trial ends 2026-12-30.",
+            (2026, 12, 20),
+        )
+        .expect("draft");
+        assert_eq!(no_price.name.as_deref(), Some("Figma"));
+        assert_eq!(no_price.price_cents, None);
+        assert_eq!(no_price.status, Some(PlanStatus::Trial));
+        assert_eq!(no_price.next_charge_date.as_deref(), Some("2026-12-30"));
+
+        let multi_price = parse_receipt_with_today(
+            "YouTube Premium: RM 17.90/mo (save vs RM 214.80/yr). Next charge Jan 5, 2027.",
+            (2026, 12, 20),
+        )
+        .expect("draft");
+        assert_eq!(multi_price.name.as_deref(), Some("YouTube Premium"));
+        assert_eq!(multi_price.price_cents, Some(1790));
+        assert_eq!(multi_price.currency, Some(Currency::Myr));
+        assert_eq!(multi_price.next_charge_date.as_deref(), Some("2027-01-05"));
+    }
+
+    #[test]
+    fn handles_unicode_and_non_english_text_without_panicking() {
+        let draft = parse_receipt_with_today(
+            "🎉 Terima kasih! Langganan Netflix anda diperbaharui pada 2027-01-12 — RM 45.00/mo ✨ 日本語 café İstanbul",
+            (2026, 12, 20),
+        )
+        .expect("draft");
+        assert_eq!(draft.name.as_deref(), Some("Netflix"));
+        assert_eq!(draft.price_cents, Some(4500));
+        assert_eq!(draft.currency, Some(Currency::Myr));
+        assert_eq!(draft.next_charge_date.as_deref(), Some("2027-01-12"));
+
+        let unknown = parse_receipt_with_today("こんにちは 🎉 これはテストです", (2026, 12, 20))
+            .expect("draft");
+        assert_eq!(unknown.name, None);
+        assert!(!unknown.warnings.is_empty());
+    }
+
+    #[test]
+    fn falls_back_to_greeting_service_name_when_not_in_known_list() {
+        let draft = parse_receipt_with_today(
+            "Thanks for trying Pixel Notes! Renews Dec 28 at $4.99/mo.",
+            (2026, 12, 20),
+        )
+        .expect("draft");
+        assert_eq!(draft.name.as_deref(), Some("Pixel Notes"));
+        assert_eq!(draft.price_cents, Some(499));
+        assert_eq!(draft.status, Some(PlanStatus::Trial));
     }
 }

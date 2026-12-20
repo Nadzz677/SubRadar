@@ -114,10 +114,15 @@ describe("AddPlan screen", () => {
 
     fireEvent.click(screen.getByRole("button", { name: "Choose logo photo" }));
     expect(screen.getByRole("dialog", { name: "Choose a Logo" })).toBeInTheDocument();
-    expect(screen.getByRole("button", { name: "Choose photo from device" })).toBeInTheDocument();
+    expect(screen.getByRole("tab", { name: "Popular Icons" })).toBeInTheDocument();
+    expect(screen.getByRole("tab", { name: "From Gallery" })).toBeInTheDocument();
 
+    fireEvent.click(screen.getByRole("tab", { name: "From Gallery" }));
+    expect(screen.getByRole("button", { name: "Choose from Gallery" })).toBeInTheDocument();
+
+    fireEvent.click(screen.getByRole("tab", { name: "Popular Icons" }));
     fireEvent.change(screen.getByPlaceholderText("Search services..."), {
-      target: { value: "Google" },
+      target: { value: "Google One" },
     });
     fireEvent.click(screen.getByRole("button", { name: /Google One/i }));
 

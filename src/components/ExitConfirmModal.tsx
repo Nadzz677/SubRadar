@@ -1,3 +1,5 @@
+import { createPortal } from "react-dom";
+
 interface ExitConfirmModalProps {
   open: boolean;
   onStay: () => void;
@@ -7,7 +9,7 @@ interface ExitConfirmModalProps {
 export function ExitConfirmModal({ open, onStay, onExit }: ExitConfirmModalProps) {
   if (!open) return null;
 
-  return (
+  return createPortal(
     <div
       role="dialog"
       aria-modal="true"
@@ -43,6 +45,7 @@ export function ExitConfirmModal({ open, onStay, onExit }: ExitConfirmModalProps
           </button>
         </div>
       </div>
-    </div>
+    </div>,
+    document.body
   );
 }

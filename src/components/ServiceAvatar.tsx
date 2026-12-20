@@ -42,25 +42,19 @@ export function ServiceAvatar({
       : size === "sm"
       ? "h-10 w-10 rounded-xl"
       : "h-12 w-12 rounded-2xl";
-  const iconSize = size === "xl" ? 30 : size === "lg" ? 28 : size === "sm" ? 18 : 22;
-  const textSize =
-    size === "xl"
-      ? "text-2xl"
-      : size === "lg"
-      ? "text-xl"
-      : size === "sm"
-      ? "text-xs"
-      : "text-sm";
+  const iconSize = size === "xl" ? 34 : size === "lg" ? 30 : size === "sm" ? 20 : 24;
 
   const preset = getPresetByLogoData(logoData);
   if (preset) {
     return (
       <div
-        className={`${dims} ${textSize} flex shrink-0 items-center justify-center font-extrabold tracking-tight shadow-sm`}
+        className={`${dims} flex shrink-0 items-center justify-center shadow-sm`}
         style={{ backgroundColor: preset.bg, color: preset.fg }}
         aria-label={`${preset.name} logo`}
       >
-        {preset.shortLabel}
+        <svg viewBox="0 0 24 24" width={iconSize} height={iconSize} fill="currentColor" aria-hidden="true">
+          <path d={preset.svgPath} />
+        </svg>
       </div>
     );
   }
@@ -88,7 +82,7 @@ export function ServiceAvatar({
       className={`${dims} ${tintClass} flex shrink-0 items-center justify-center`}
       aria-hidden="true"
     >
-      <Icon size={iconSize} strokeWidth={1.85} />
+      <Icon size={iconSize - 2} strokeWidth={1.85} />
     </div>
   );
 }

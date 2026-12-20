@@ -7,13 +7,14 @@ import {
   Tv,
   AudioLines,
 } from "lucide-react";
+import { getPresetByLogoData } from "../data/servicePresets";
 import type { PlanStatus } from "../types/subscription";
 
 interface ServiceAvatarProps {
   name: string;
   logoData?: string | null;
   status?: PlanStatus;
-  size?: "sm" | "md" | "lg";
+  size?: "sm" | "md" | "lg" | "xl";
 }
 
 function pickIcon(name: string) {
@@ -34,12 +35,35 @@ export function ServiceAvatar({
   size = "md",
 }: ServiceAvatarProps) {
   const dims =
-    size === "lg"
+    size === "xl"
+      ? "h-20 w-20 rounded-full"
+      : size === "lg"
       ? "h-16 w-16 rounded-2xl"
       : size === "sm"
       ? "h-10 w-10 rounded-xl"
       : "h-12 w-12 rounded-2xl";
-  const iconSize = size === "lg" ? 28 : size === "sm" ? 18 : 22;
+  const iconSize = size === "xl" ? 30 : size === "lg" ? 28 : size === "sm" ? 18 : 22;
+  const textSize =
+    size === "xl"
+      ? "text-2xl"
+      : size === "lg"
+      ? "text-xl"
+      : size === "sm"
+      ? "text-xs"
+      : "text-sm";
+
+  const preset = getPresetByLogoData(logoData);
+  if (preset) {
+    return (
+      <div
+        className={`${dims} ${textSize} flex shrink-0 items-center justify-center font-extrabold tracking-tight shadow-sm`}
+        style={{ backgroundColor: preset.bg, color: preset.fg }}
+        aria-label={`${preset.name} logo`}
+      >
+        {preset.shortLabel}
+      </div>
+    );
+  }
 
   if (logoData) {
     return (

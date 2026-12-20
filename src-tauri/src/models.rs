@@ -270,11 +270,22 @@ pub fn validate_https_url(url: &str) -> Result<(), String> {
     Ok(())
 }
 
-/// Validates that an optional local logo image is a safe raster data URL.
+/// Validates that an optional local logo is a safe preset identifier or raster data URL.
 pub fn validate_logo_data(logo: &str) -> Result<(), String> {
     let trimmed = logo.trim();
     if trimmed.is_empty() {
         return Ok(());
+    }
+    if let Some(slug) = trimmed.strip_prefix("preset:") {
+        let valid_slug = !slug.is_empty()
+            && slug.len() <= 48
+            && slug
+                .bytes()
+                .all(|b| b.is_ascii_lowercase() || b.is_ascii_digit() || b == b'-');
+        if valid_slug {
+            return Ok(());
+        }
+        return Err("Invalid logo selection.".to_string());
     }
     if trimmed.len() > MAX_LOGO_DATA_LEN {
         return Err("Logo image is too large. Please pick a smaller image.".to_string());
@@ -441,7 +452,11 @@ mod tests {
     }
 
     #[test]
-    fn validates_safe_raster_logos_only() {
+    fn validates_safe_raster_logos_and_presets_only() {
+        assert!(validate_logo_data("preset:spotify").is_ok());
+        assert!(validate_logo_data("preset:google-one").is_ok());
+        assert!(validate_logo_data("preset:../evil").is_err());
+        assert!(validate_logo_data("preset:").is_err());
         assert!(validate_logo_data("data:image/png;base64,iVBORw0KGgo=").is_ok());
         assert!(validate_logo_data("data:image/svg+xml;base64,PHN2Zz4=").is_err());
         assert!(validate_logo_data("https://evil.example/logo.png").is_err());

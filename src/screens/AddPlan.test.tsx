@@ -101,4 +101,38 @@ describe("AddPlan screen", () => {
     expect(screen.getByLabelText(/Price/)).toHaveValue("15.90");
     expect(screen.getByLabelText("Currency")).toHaveValue("MYR");
   });
+
+  it("opens popular logo picker, prefills service name, and offers device photo upload", async () => {
+    const onSave = vi.fn().mockResolvedValue(undefined);
+    render(
+      <AddPlan
+        settings={DEFAULT_SETTINGS}
+        onSave={onSave}
+        onParseEmail={vi.fn()}
+      />
+    );
+
+    fireEvent.click(screen.getByRole("button", { name: "Choose logo photo" }));
+    expect(screen.getByRole("dialog", { name: "Choose a Logo" })).toBeInTheDocument();
+    expect(screen.getByRole("button", { name: "Choose photo from device" })).toBeInTheDocument();
+
+    fireEvent.change(screen.getByPlaceholderText("Search services..."), {
+      target: { value: "Google" },
+    });
+    fireEvent.click(screen.getByRole("button", { name: /Google One/i }));
+
+    expect(screen.getByLabelText("Service Name")).toHaveValue("Google One");
+    fireEvent.change(screen.getByLabelText(/Price/), { target: { value: "1.99" } });
+    fireEvent.click(screen.getByRole("button", { name: "Save Plan" }));
+
+    await waitFor(() => {
+      expect(onSave).toHaveBeenCalledWith(
+        expect.objectContaining({
+          name: "Google One",
+          logoData: "preset:google-one",
+          priceCents: 199,
+        })
+      );
+    });
+  });
 });

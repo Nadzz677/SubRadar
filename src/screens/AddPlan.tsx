@@ -1,6 +1,9 @@
 import { type ChangeEvent, useRef, useState } from "react";
 import { Calendar, ImagePlus, Link2, Mail, Plus, Sparkles, X } from "lucide-react";
+import { LogoPickerModal } from "../components/LogoPickerModal";
+import { ServiceAvatar } from "../components/ServiceAvatar";
 import { ToggleSwitch } from "../components/ToggleSwitch";
+import { toPresetLogoData, type ServiceLogoPreset } from "../data/servicePresets";
 import {
   addDaysToIsoDate,
   centsToInputValue,
@@ -82,9 +85,18 @@ export function AddPlan({
   const [draftPreview, setDraftPreview] = useState<ParsedReceiptDraft | null>(null);
   const [isParsing, setIsParsing] = useState(false);
   const [isSaving, setIsSaving] = useState(false);
+  const [showLogoPicker, setShowLogoPicker] = useState(false);
   const [error, setError] = useState<string | null>(null);
 
   const fileInputRef = useRef<HTMLInputElement | null>(null);
+
+  const handleSelectPresetLogo = (preset: ServiceLogoPreset) => {
+    setError(null);
+    setLogoData(toPresetLogoData(preset.id));
+    if (!name.trim()) {
+      setName(preset.name);
+    }
+  };
 
   const handleLogoPick = (event: ChangeEvent<HTMLInputElement>) => {
     setError(null);
@@ -303,16 +315,12 @@ export function AddPlan({
             <div className="relative">
               <button
                 type="button"
-                onClick={() => fileInputRef.current?.click()}
+                onClick={() => setShowLogoPicker(true)}
                 aria-label="Choose logo photo"
                 className="flex h-20 w-20 items-center justify-center overflow-hidden rounded-full border border-[var(--color-border)] bg-[var(--color-surface)] shadow-[var(--shadow-card)]"
               >
                 {logoData ? (
-                  <img
-                    src={logoData}
-                    alt="Selected logo"
-                    className="h-full w-full object-cover"
-                  />
+                  <ServiceAvatar name={name || "Service"} logoData={logoData} size="xl" />
                 ) : (
                   <ImagePlus size={26} className="text-[var(--color-text-secondary)]" />
                 )}
@@ -321,7 +329,7 @@ export function AddPlan({
                 type="button"
                 aria-label={logoData ? "Remove logo photo" : "Add logo photo"}
                 onClick={() =>
-                  logoData ? setLogoData(null) : fileInputRef.current?.click()
+                  logoData ? setLogoData(null) : setShowLogoPicker(true)
                 }
                 className="absolute -bottom-1 -right-1 flex h-8 w-8 items-center justify-center rounded-full border-2 border-[var(--color-bg)] bg-[var(--color-accent)] text-white shadow-sm"
               >
@@ -567,6 +575,14 @@ export function AddPlan({
           </button>
         </div>
       )}
+
+      <LogoPickerModal
+        open={showLogoPicker}
+        selectedLogoData={logoData}
+        onSelectPreset={handleSelectPresetLogo}
+        onChooseDevicePhoto={() => fileInputRef.current?.click()}
+        onClose={() => setShowLogoPicker(false)}
+      />
     </section>
   );
 }

@@ -2,7 +2,11 @@ name: CI
 
 on:
   push:
+    branches:
+      - main
   pull_request:
+    branches:
+      - main
 
 permissions:
   contents: read
@@ -29,14 +33,17 @@ jobs:
         run: npm ci
 
       - name: Typecheck
-        run: npm run typecheck
+        run: npx tsc --noEmit
 
-      - name: Run Vitest unit tests
-        run: npx vitest run
+      - name: Run Vitest tests
+        run: npm test -- --run
 
   rust:
-    name: Cargo Test
+    name: Cargo Check, Test & Clippy
     runs-on: ubuntu-latest
+    defaults:
+      run:
+        working-directory: src-tauri
     steps:
       - name: Checkout repository
         uses: actions/checkout@v4
@@ -57,7 +64,7 @@ jobs:
 
       - name: Setup Rust stable toolchain
         run: |
-          rustup toolchain install stable --profile minimal
+          rustup toolchain install stable --profile minimal --component clippy
           rustup default stable
           rustc --version
           cargo --version
@@ -74,5 +81,11 @@ jobs:
           restore-keys: |
             cargo-${{ runner.os }}-
 
-      - name: Run cargo test
-        run: cargo test --manifest-path src-tauri/Cargo.toml --locked
+      - name: Cargo check
+        run: cargo check --locked
+
+      - name: Cargo test
+        run: cargo test --locked
+
+      - name: Cargo clippy
+        run: cargo clippy --all-targets -- -D warnings

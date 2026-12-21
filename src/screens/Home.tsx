@@ -195,8 +195,7 @@ export function Home({
   const [selectedSliceKey, setSelectedSliceKey] = useState<string | null>(null);
 
   const totals = calculateSpendingTotals(plans, settings.currency);
-  const shares = calculateSpendingShares(plans, settings.currency);
-  const multiplier = period === "yearly" ? 12 : 1;
+  const shares = calculateSpendingShares(plans, settings.currency, period);
 
   const endingSoonTrials = plans
     .filter((p) => p.status === "trial" && daysUntilDate(p.nextChargeDate) <= 7)
@@ -209,36 +208,17 @@ export function Home({
 
   const nextDuePlan = comingUpNext[0] ?? null;
 
-  const segments: ChartSegment[] = (() => {
-    const rawItems =
-      shares.length <= 4
-        ? shares
-        : [
-            ...shares.slice(0, 3),
-            {
-              planId: "other",
-              name: "Other",
-              logoData: null,
-              monthlyCents: shares.slice(3).reduce((sum, item) => sum + item.monthlyCents, 0),
-              percent: Math.round(
-                (shares.slice(3).reduce((sum, item) => sum + item.monthlyCents, 0) * 100) /
-                  shares.reduce((sum, item) => sum + item.monthlyCents, 0)
-              ),
-            },
-          ];
+  const distinctColors = assignDistinctColors(
+    shares.map((item) => ({ name: item.name, logoData: item.logoData }))
+  );
 
-    const distinctColors = assignDistinctColors(
-      rawItems.map((item) => ({ name: item.name, logoData: item.logoData }))
-    );
-
-    return rawItems.map((item, idx) => ({
-      key: item.planId,
-      label: item.name,
-      amountCents: item.monthlyCents * multiplier,
-      percent: item.percent,
-      color: item.planId === "other" ? "#94A3B8" : distinctColors[idx],
-    }));
-  })();
+  const segments: ChartSegment[] = shares.map((item, idx) => ({
+    key: item.planId,
+    label: item.name,
+    amountCents: item.amountCents,
+    percent: item.percent,
+    color: distinctColors[idx],
+  }));
 
   const totalBarCents = segments.reduce((sum, seg) => sum + seg.amountCents, 0);
   const displayTotalCents =
@@ -261,97 +241,98 @@ export function Home({
         <h1 className="text-[22px] font-bold tracking-tight">SubRadar</h1>
       </header>
 
-      {/* Option 1 — Refined Editorial Surface Hero Card */}
-      <div className="rounded-[24px] border border-[var(--color-border)] bg-[var(--color-surface)] p-5 shadow-[var(--shadow-card)]">
-        <div className="space-y-4">
-          {/* Single clean header row with unified control pill */}
-          <div className="flex items-center justify-between gap-2">
-            <p className="text-xs font-semibold uppercase tracking-wider text-[var(--color-text-secondary)]">
-              {period === "yearly" ? "Yearly spending" : "Monthly spending"}
-            </p>
-
-            <div className="inline-flex items-center rounded-full bg-[var(--color-surface-muted)] p-0.5">
-              <div role="group" aria-label="Spending period" className="inline-flex">
-                {(["monthly", "yearly"] as SpendPeriod[]).map((opt) => {
-                  const active = period === opt;
-                  return (
-                    <button
-                      key={opt}
-                      type="button"
-                      aria-pressed={active}
-                      onClick={() => {
-                        triggerHaptic();
-                        setPeriod(opt);
-                      }}
-                      className={`min-h-[28px] rounded-full px-2.5 text-[11px] font-semibold transition-all active:scale-95 ${
-                        active
-                          ? "bg-[var(--color-surface)] text-[var(--color-text)] shadow-sm"
-                          : "text-[var(--color-text-secondary)]"
-                      }`}
-                    >
-                      {opt === "monthly" ? "Mo" : "Yr"}
-                    </button>
-                  );
-                })}
-              </div>
-
-              {segments.length > 0 && (
-                <>
-                  <span
-                    className="mx-1 h-4 w-px bg-[var(--color-border)]"
-                    aria-hidden="true"
-                  />
-                  <div role="group" aria-label="Chart view" className="inline-flex">
-                    <button
-                      type="button"
-                      aria-label="Bar chart view"
-                      aria-pressed={chartMode === "bar"}
-                      onClick={() => {
-                        triggerHaptic();
-                        setChartMode("bar");
-                      }}
-                      className={`flex h-[28px] w-7 items-center justify-center rounded-full transition-all active:scale-95 ${
-                        chartMode === "bar"
-                          ? "bg-[var(--color-surface)] text-[var(--color-accent)] shadow-sm"
-                          : "text-[var(--color-text-secondary)]"
-                      }`}
-                    >
-                      <BarChart3 size={13.5} />
-                    </button>
-                    <button
-                      type="button"
-                      aria-label="Pie chart view"
-                      aria-pressed={chartMode === "pie"}
-                      onClick={() => {
-                        triggerHaptic();
-                        setChartMode("pie");
-                      }}
-                      className={`flex h-[28px] w-7 items-center justify-center rounded-full transition-all active:scale-95 ${
-                        chartMode === "pie"
-                          ? "bg-[var(--color-surface)] text-[var(--color-accent)] shadow-sm"
-                          : "text-[var(--color-text-secondary)]"
-                      }`}
-                    >
-                      <PieChart size={13.5} />
-                    </button>
-                  </div>
-                </>
-              )}
-            </div>
+      {/* Spending Period & Chart controls outside the insight card */}
+      <div className="space-y-2.5">
+        <div className="flex items-center justify-between gap-2">
+          <div
+            role="group"
+            aria-label="Spending period"
+            className="inline-flex items-center rounded-full border border-[var(--color-border)] bg-[var(--color-surface-muted)] p-0.5"
+          >
+            {(["monthly", "yearly"] as SpendPeriod[]).map((opt) => {
+              const active = period === opt;
+              return (
+                <button
+                  key={opt}
+                  type="button"
+                  aria-pressed={active}
+                  onClick={() => {
+                    triggerHaptic();
+                    setPeriod(opt);
+                  }}
+                  className={`min-h-[34px] rounded-full px-4 text-xs font-semibold transition-all active:scale-95 ${
+                    active
+                      ? "bg-[var(--color-surface)] text-[var(--color-text)] shadow-sm"
+                      : "text-[var(--color-text-secondary)]"
+                  }`}
+                >
+                  {opt === "monthly" ? "Monthly" : "Yearly"}
+                </button>
+              );
+            })}
           </div>
 
-          {/* Primary metric readout */}
-          <div className="flex flex-wrap items-baseline justify-between gap-2">
+          {segments.length > 0 && (
+            <div
+              role="group"
+              aria-label="Chart view"
+              className="inline-flex items-center rounded-full border border-[var(--color-border)] bg-[var(--color-surface-muted)] p-0.5"
+            >
+              <button
+                type="button"
+                aria-label="Bar chart view"
+                aria-pressed={chartMode === "bar"}
+                onClick={() => {
+                  triggerHaptic();
+                  setChartMode("bar");
+                }}
+                className={`flex h-[34px] w-9 items-center justify-center rounded-full transition-all active:scale-95 ${
+                  chartMode === "bar"
+                    ? "bg-[var(--color-surface)] text-[var(--color-accent)] shadow-sm"
+                    : "text-[var(--color-text-secondary)]"
+                }`}
+              >
+                <BarChart3 size={15} />
+              </button>
+              <button
+                type="button"
+                aria-label="Pie chart view"
+                aria-pressed={chartMode === "pie"}
+                onClick={() => {
+                  triggerHaptic();
+                  setChartMode("pie");
+                }}
+                className={`flex h-[34px] w-9 items-center justify-center rounded-full transition-all active:scale-95 ${
+                  chartMode === "pie"
+                    ? "bg-[var(--color-surface)] text-[var(--color-accent)] shadow-sm"
+                    : "text-[var(--color-text-secondary)]"
+                }`}
+              >
+                <PieChart size={15} />
+              </button>
+            </div>
+          )}
+        </div>
+
+        {/* Refined Editorial Surface Hero Card */}
+        <div className="rounded-[24px] border border-[var(--color-border)] bg-[var(--color-surface)] p-5 shadow-[var(--shadow-card)]">
+          <div className="space-y-4">
+            <div className="flex items-center justify-between gap-2">
+              <p className="text-xs font-semibold uppercase tracking-wider text-[var(--color-text-secondary)]">
+                {period === "yearly" ? "Yearly spending" : "Monthly spending"}
+              </p>
+              {totals.endingSoonTrialsCount > 0 && (
+                <span className="shrink-0 rounded-full bg-[var(--color-trial-soft)] px-2.5 py-1 text-[11px] font-semibold text-[var(--color-trial-text)]">
+                  {totals.endingSoonTrialsCount}{" "}
+                  {totals.endingSoonTrialsCount === 1 ? "trial" : "trials"} ending
+                </span>
+              )}
+            </div>
+
+            {/* Primary metric readout */}
             <p className="text-[40px] font-bold leading-none tracking-tight text-[var(--color-text)] tabular-nums">
               {formatCents(displayTotalCents, settings.currency)}
             </p>
-            {totals.endingSoonTrialsCount > 0 && (
-              <span className="shrink-0 rounded-full bg-[var(--color-trial-soft)] px-2.5 py-1 text-[11px] font-semibold text-[var(--color-trial-text)]">
-                {totals.endingSoonTrialsCount}{" "}
-                {totals.endingSoonTrialsCount === 1 ? "trial" : "trials"} ending
-              </span>
-            )}
-          </div>
 
           {/* Breakdown chart: Bar or Big Seamless Donut */}
           {segments.length > 0 && totalBarCents > 0 && (
@@ -496,6 +477,7 @@ export function Home({
               {totals.otherCurrencyCount === 1 ? "plan uses" : "plans use"} another currency.
             </p>
           )}
+          </div>
         </div>
       </div>
 

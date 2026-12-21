@@ -160,20 +160,27 @@ describe("date, reminder, and URL helpers", () => {
     expect(formatRelativeDue("2026-12-25", now)).toBe("In 5 days");
   });
 
-  it("calculates spending share percentages sorted largest-first", () => {
+  it("calculates spending share percentages sorted largest-first for monthly and yearly", () => {
     const plans: Plan[] = [
       makePlan({ id: "1", name: "Spotify", priceCents: 990, currency: "MYR", status: "active" }),
       makePlan({ id: "2", name: "Google One", priceCents: 2399, currency: "MYR", status: "active" }),
       makePlan({ id: "3", name: "Canceled Plan", priceCents: 5000, currency: "MYR", status: "canceled" }),
       makePlan({ id: "4", name: "USD Plan", priceCents: 1000, currency: "USD", status: "active" }),
+      makePlan({ id: "5", name: "Domain", priceCents: 1000, currency: "MYR", billingCycle: "yearly", status: "active" }),
     ];
 
-    const shares = calculateSpendingShares(plans, "MYR");
-    expect(shares).toHaveLength(2);
-    expect(shares[0].name).toBe("Google One");
-    expect(shares[0].percent).toBe(71);
-    expect(shares[1].name).toBe("Spotify");
-    expect(shares[1].percent).toBe(29);
+    const monthlyShares = calculateSpendingShares(plans, "MYR", "monthly");
+    expect(monthlyShares).toHaveLength(3);
+    expect(monthlyShares[0].name).toBe("Google One");
+    expect(monthlyShares[0].amountCents).toBe(2399);
+    expect(monthlyShares[2].name).toBe("Domain");
+    expect(monthlyShares[2].amountCents).toBe(83);
+
+    const yearlyShares = calculateSpendingShares(plans, "MYR", "yearly");
+    expect(yearlyShares).toHaveLength(3);
+    expect(yearlyShares[0].amountCents).toBe(28788);
+    expect(yearlyShares[1].amountCents).toBe(11880);
+    expect(yearlyShares[2].amountCents).toBe(1000); // exact yearly price, not 83 * 12 = 996
   });
 
   it("assigns distinct colors to similar blue services and chooses readable slice ink", () => {

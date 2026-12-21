@@ -194,6 +194,37 @@ export function PlanDetails({
           <span className="font-semibold capitalize">{plan.billingCycle}</span>
         </div>
 
+        <button
+          type="button"
+          onClick={() => {
+            triggerHaptic();
+            if (plan.cancelUrl) {
+              void handleOpenCancel();
+            } else {
+              onEdit(plan);
+            }
+          }}
+          className="flex min-h-[52px] w-full items-center justify-between gap-3 px-4 py-2.5 text-left text-sm transition-colors hover:bg-[var(--color-surface-muted)]/40 active:opacity-85"
+        >
+          <span className="shrink-0 text-[var(--color-text-secondary)]">Cancel Link</span>
+          {plan.cancelUrl ? (
+            <span
+              title={plan.cancelUrl}
+              className="flex min-w-0 items-center gap-1.5 font-medium text-[var(--color-accent)]"
+            >
+              <span className="truncate">
+                {plan.cancelUrl.replace(/^https:\/\//i, "").replace(/\/$/, "")}
+              </span>
+              <ExternalLink size={14} className="shrink-0" aria-hidden="true" />
+            </span>
+          ) : (
+            <span className="flex items-center gap-0.5 text-xs font-medium text-[var(--color-text-secondary)]">
+              Not added
+              <ChevronRight size={14} aria-hidden="true" />
+            </span>
+          )}
+        </button>
+
         {plan.notes && (
           <div className="px-4 py-3.5 text-sm">
             <p className="text-xs font-medium text-[var(--color-text-secondary)]">Notes</p>

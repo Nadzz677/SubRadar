@@ -1,4 +1,5 @@
 import { createPortal } from "react-dom";
+import { LogOut } from "lucide-react";
 
 interface ExitConfirmModalProps {
   open: boolean;
@@ -14,39 +15,49 @@ export function ExitConfirmModal({ open, onStay, onExit }: ExitConfirmModalProps
       role="dialog"
       aria-modal="true"
       aria-labelledby="exit-dialog-title"
-      className="modal-backdrop-enter fixed inset-0 z-50 flex items-center justify-center bg-black/40 px-4 backdrop-blur-[2px]"
+      className="modal-backdrop-enter fixed inset-0 z-50 flex items-center justify-center bg-black/45 px-5 backdrop-blur-[2px]"
       onClick={onStay}
     >
       <div
-        className="modal-card-enter w-full max-w-sm rounded-[var(--radius-card)] border border-[var(--color-border)] bg-[var(--color-surface)] p-4 text-left shadow-[var(--shadow-nav)]"
+        className="modal-card-enter w-full max-w-[340px] rounded-[24px] border border-[var(--color-border)] bg-[var(--color-surface)] p-6 text-left shadow-[var(--shadow-nav)]"
         onClick={(e) => e.stopPropagation()}
       >
-        <div className="flex items-center justify-between gap-3">
-          <div className="min-w-0 flex-1">
-            <h2 id="exit-dialog-title" className="text-[15.5px] font-bold tracking-tight">
-              Leave SubRadar?
-            </h2>
-            <p className="mt-0.5 text-xs leading-snug text-[var(--color-text-secondary)]">
-              Your plans stay safe on this phone.
-            </p>
-          </div>
+        <div className="flex items-center gap-2.5">
+          <LogOut
+            size={22}
+            strokeWidth={2.25}
+            className="shrink-0 text-[var(--color-danger)]"
+            aria-hidden="true"
+          />
+          <h2
+            id="exit-dialog-title"
+            className="text-[19px] font-bold tracking-tight text-[var(--color-danger)]"
+          >
+            Leave SubRadar?
+          </h2>
+        </div>
 
-          <div className="flex shrink-0 items-center gap-2">
-            <button
-              type="button"
-              onClick={onStay}
-              className="min-h-[40px] rounded-xl bg-[var(--color-surface-muted)] px-3.5 text-xs font-semibold text-[var(--color-text)]"
-            >
-              Stay
-            </button>
-            <button
-              type="button"
-              onClick={onExit}
-              className="min-h-[40px] rounded-xl bg-[var(--color-danger)] px-3.5 text-xs font-semibold text-white"
-            >
-              Exit
-            </button>
-          </div>
+        <div className="my-4 border-t border-[var(--color-border)]" aria-hidden="true" />
+
+        <p className="text-[15px] leading-snug text-[var(--color-text)]">
+          Are you sure you want to leave SubRadar?
+        </p>
+
+        <div className="mt-6 flex items-center gap-3">
+          <button
+            type="button"
+            onClick={onStay}
+            className="min-h-[50px] shrink-0 rounded-2xl border border-[var(--color-border)] bg-[var(--color-surface)] px-6 text-[15px] font-semibold text-[var(--color-text)] transition-transform active:scale-[0.98]"
+          >
+            Stay
+          </button>
+          <button
+            type="button"
+            onClick={onExit}
+            className="min-h-[50px] flex-1 rounded-2xl bg-[var(--color-danger)] text-[15px] font-bold text-white shadow-sm transition-transform active:scale-[0.98]"
+          >
+            Exit
+          </button>
         </div>
       </div>
     </div>,

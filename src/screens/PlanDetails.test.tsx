@@ -89,4 +89,36 @@ describe("PlanDetails screen", () => {
     expect(screen.queryByRole("button", { name: /Mark Renewed/i })).not.toBeInTheDocument();
     expect(screen.queryByRole("button", { name: /Mark as Canceled/i })).not.toBeInTheDocument();
   });
+
+  it("displays cancel link details inside the info card and shows Not added when empty", () => {
+    const onEdit = vi.fn();
+    const { rerender } = render(
+      <PlanDetails
+        plan={BASE_PLAN}
+        onBack={vi.fn()}
+        onEdit={onEdit}
+        onMarkCanceled={vi.fn().mockResolvedValue(undefined)}
+        onDelete={vi.fn().mockResolvedValue(undefined)}
+        onToggleReminder={vi.fn().mockResolvedValue(undefined)}
+      />
+    );
+
+    expect(screen.getByText("Cancel Link")).toBeInTheDocument();
+    expect(screen.getByText("www.spotify.com/account/overview")).toBeInTheDocument();
+
+    rerender(
+      <PlanDetails
+        plan={{ ...BASE_PLAN, cancelUrl: null }}
+        onBack={vi.fn()}
+        onEdit={onEdit}
+        onMarkCanceled={vi.fn().mockResolvedValue(undefined)}
+        onDelete={vi.fn().mockResolvedValue(undefined)}
+        onToggleReminder={vi.fn().mockResolvedValue(undefined)}
+      />
+    );
+
+    const notAdded = screen.getByRole("button", { name: /Cancel Link.*Not added/i });
+    fireEvent.click(notAdded);
+    expect(onEdit).toHaveBeenCalledTimes(1);
+  });
 });

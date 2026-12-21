@@ -51,13 +51,65 @@ describe("Home screen", () => {
     );
 
     expect(screen.queryByText(/Past due/i)).not.toBeInTheDocument();
-    expect(screen.getAllByText("Monthly")).toHaveLength(2);
+    expect(screen.getAllByText("Monthly").length).toBeGreaterThanOrEqual(2);
   });
 
-  it("toggles between Monthly/Yearly totals and Bar/Pie chart views", () => {
+  it("toggles between Monthly/Yearly totals and Bar/Pie chart views with exact yearly cents", () => {
+    const mixedPlans: Plan[] = [
+      ...PLANS,
+      {
+        id: "p3",
+        name: "Annual Domain",
+        priceCents: 1000, // $10.00/yr exact (not 83 * 12 = $9.96)
+        currency: "USD",
+        billingCycle: "yearly",
+        status: "active",
+        nextChargeDate: "2027-06-01",
+        reminderOffsetDays: 2,
+        reminderEnabled: true,
+        cancelUrl: null,
+        logoData: null,
+        notes: "",
+        createdAt: "",
+        updatedAt: "",
+      },
+      {
+        id: "p4",
+        name: "ChatGPT",
+        priceCents: 2000,
+        currency: "USD",
+        billingCycle: "monthly",
+        status: "active",
+        nextChargeDate: "2026-12-15",
+        reminderOffsetDays: 2,
+        reminderEnabled: true,
+        cancelUrl: null,
+        logoData: null,
+        notes: "",
+        createdAt: "",
+        updatedAt: "",
+      },
+      {
+        id: "p5",
+        name: "OneDrive",
+        priceCents: 450,
+        currency: "USD",
+        billingCycle: "monthly",
+        status: "active",
+        nextChargeDate: "2026-12-20",
+        reminderOffsetDays: 2,
+        reminderEnabled: true,
+        cancelUrl: null,
+        logoData: null,
+        notes: "",
+        createdAt: "",
+        updatedAt: "",
+      },
+    ];
+
     render(
       <Home
-        plans={PLANS}
+        plans={mixedPlans}
         settings={DEFAULT_SETTINGS}
         onSelectPlan={vi.fn()}
         onCancelPlan={vi.fn()}
@@ -65,15 +117,28 @@ describe("Home screen", () => {
       />
     );
 
-    expect(screen.getByText("$33.89")).toBeInTheDocument();
-    fireEvent.click(screen.getByRole("button", { name: "Yr" }));
+    // Every plan is listed by name with NO "Other" bucket
+    expect(screen.queryByText("Other")).not.toBeInTheDocument();
+    expect(screen.getAllByText("Google One").length).toBeGreaterThanOrEqual(1);
+    expect(screen.getAllByText("Spotify").length).toBeGreaterThanOrEqual(1);
+    expect(screen.getAllByText("Annual Domain").length).toBeGreaterThanOrEqual(1);
+    expect(screen.getAllByText("ChatGPT").length).toBeGreaterThanOrEqual(1);
+    expect(screen.getAllByText("OneDrive").length).toBeGreaterThanOrEqual(1);
+
+    // Switch to Yearly via full-word toggle outside card
+    fireEvent.click(screen.getByRole("button", { name: "Yearly" }));
     expect(screen.getByText("Yearly spending")).toBeInTheDocument();
-    expect(screen.getByText("$406.68")).toBeInTheDocument();
+    // 2399*12 + 990*12 + 1000 + 2000*12 + 450*12 = 28788 + 11880 + 1000 + 24000 + 5400 = 71068 ($710.68)
+    expect(screen.getByText("$710.68")).toBeInTheDocument();
 
     fireEvent.click(screen.getByRole("button", { name: "Pie chart view" }));
     expect(screen.getByRole("img", { name: "Spending pie chart" })).toBeInTheDocument();
+    // Exact yearly amounts displayed in Pie legend matching Yearly insight
+    expect(screen.queryByText("Other")).not.toBeInTheDocument();
     expect(screen.getByText("$287.88")).toBeInTheDocument();
-    expect(screen.getByText("71%")).toBeInTheDocument();
-    expect(screen.getByText("29%")).toBeInTheDocument();
+    expect(screen.getAllByText("$10.00")).toHaveLength(2); // pie legend + Coming Up Next row
+    expect(screen.getByText("$240.00")).toBeInTheDocument();
+    expect(screen.getByText("$118.80")).toBeInTheDocument();
+    expect(screen.getByText("$54.00")).toBeInTheDocument();
   });
 });

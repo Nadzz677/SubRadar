@@ -255,6 +255,7 @@ export function calculateSpendingTotals(plans: Plan[], displayCurrency: Currency
   otherCurrencyCount: number;
 } {
   let monthlyCents = 0;
+  let yearlyCents = 0;
   let activeCount = 0;
   let endingSoonTrialsCount = 0;
   let otherCurrencyCount = 0;
@@ -271,6 +272,7 @@ export function calculateSpendingTotals(plans: Plan[], displayCurrency: Currency
     activeCount += 1;
     if (plan.currency === displayCurrency) {
       monthlyCents += monthlyEquivalentCents(plan.priceCents, plan.billingCycle);
+      yearlyCents += yearlyEquivalentCents(plan.priceCents, plan.billingCycle);
     } else {
       otherCurrencyCount += 1;
     }
@@ -278,7 +280,7 @@ export function calculateSpendingTotals(plans: Plan[], displayCurrency: Currency
 
   return {
     monthlyCents,
-    yearlyCents: monthlyCents * 12,
+    yearlyCents,
     activeCount,
     endingSoonTrialsCount,
     otherCurrencyCount,
@@ -394,31 +396,41 @@ export interface SpendingShareItem {
   name: string;
   logoData: string | null;
   monthlyCents: number;
+  yearlyCents: number;
+  amountCents: number;
   percent: number;
 }
 
-/** Integer-cent breakdown of active plans matching the selected display currency. */
+/** Integer-cent breakdown of every active plan matching the selected currency and period. */
 export function calculateSpendingShares(
   plans: Plan[],
-  displayCurrency: Currency
+  displayCurrency: Currency,
+  period: "monthly" | "yearly" = "monthly"
 ): SpendingShareItem[] {
   const eligible = plans
     .filter((p) => p.status === "active" && p.currency === displayCurrency)
-    .map((p) => ({
-      planId: p.id,
-      name: p.name,
-      logoData: p.logoData,
-      monthlyCents: monthlyEquivalentCents(p.priceCents, p.billingCycle),
-    }))
-    .filter((p) => p.monthlyCents > 0)
-    .sort((a, b) => b.monthlyCents - a.monthlyCents);
+    .map((p) => {
+      const monthlyCents = monthlyEquivalentCents(p.priceCents, p.billingCycle);
+      const yearlyCents = yearlyEquivalentCents(p.priceCents, p.billingCycle);
+      const amountCents = period === "yearly" ? yearlyCents : monthlyCents;
+      return {
+        planId: p.id,
+        name: p.name,
+        logoData: p.logoData,
+        monthlyCents,
+        yearlyCents,
+        amountCents,
+      };
+    })
+    .filter((p) => p.amountCents > 0)
+    .sort((a, b) => b.amountCents - a.amountCents || a.name.localeCompare(b.name));
 
-  const totalCents = eligible.reduce((sum, item) => sum + item.monthlyCents, 0);
+  const totalCents = eligible.reduce((sum, item) => sum + item.amountCents, 0);
   if (totalCents === 0) return [];
 
   return eligible.map((item) => ({
     ...item,
-    percent: Math.round((item.monthlyCents * 100) / totalCents),
+    percent: Math.round((item.amountCents * 100) / totalCents),
   }));
 }
 

@@ -2,6 +2,7 @@ import { useCallback, useEffect, useRef, useState } from "react";
 import { BottomNav } from "./components/BottomNav";
 import { ExitConfirmModal } from "./components/ExitConfirmModal";
 import {
+  advancePlanCycle as invokeAdvancePlanCycle,
   clearAlertHistory as invokeClearAlertHistory,
   deletePlan as invokeDeletePlan,
   dismissAlert as invokeDismissAlert,
@@ -13,9 +14,11 @@ import {
   isTauriRuntime,
   markCanceled as invokeMarkCanceled,
   parseReceiptEmail as invokeParseReceiptEmail,
+  resumePlan as invokeResumePlan,
   updateSettings as invokeUpdateSettings,
   upsertPlan as invokeUpsertPlan,
 } from "./lib/commands";
+import { syncSystemBars, triggerHaptic } from "./lib/native";
 import {
   cancelReminderForPlan,
   ensureNotificationPermission,
@@ -32,8 +35,11 @@ import { Settings } from "./screens/Settings";
 import { WelcomeTour } from "./screens/WelcomeTour";
 import {
   addDaysToIsoDate,
+  advanceDateByCycle,
+  advanceDateToUpcoming,
   daysUntilDate,
   DEFAULT_SETTINGS,
+  formatShortDate,
   getThemeOption,
   resolveThemeAttribute,
   todayIsoLocal,
@@ -46,14 +52,6 @@ import {
   type Plan,
   type UpsertPlanInput,
 } from "./types/subscription";
-
-declare global {
-  interface Window {
-    SubRadarAndroid?: {
-      exitApp: () => void;
-    };
-  }
-}
 
 function fallbackParseReceipt(rawText: string): ParsedReceiptDraft {
   const lower = rawText.toLowerCase();
@@ -140,6 +138,7 @@ export function App() {
       if (meta) {
         meta.setAttribute("content", option.swatchBg);
       }
+      syncSystemBars(option.group === "light");
       if (animate) {
         return window.setTimeout(() => {
           root.classList.remove("theme-transitioning");
@@ -222,6 +221,7 @@ export function App() {
   }, [reloadAll]);
 
   const handleNavigate = (nextRoute: AppRoute) => {
+    triggerHaptic();
     if (nextRoute === "add") {
       setEditingPlan(null);
     }
@@ -311,6 +311,45 @@ export function App() {
     showToast(`${plan.name} marked as canceled.`);
   };
 
+  const handleAdvanceCycle = async (plan: Plan) => {
+    let updated: Plan;
+    if (isTauriRuntime()) {
+      updated = await invokeAdvancePlanCycle(plan.id);
+      const [nextPlans, nextAlerts] = await Promise.all([getPlans(), getAlertHistory()]);
+      setPlans(nextPlans);
+      setAlertHistory(nextAlerts);
+      await scheduleReminderForPlan(updated, settings);
+    } else {
+      const stepped = advanceDateByCycle(plan.nextChargeDate, plan.billingCycle);
+      const nextDate = advanceDateToUpcoming(stepped, plan.billingCycle);
+      updated = { ...plan, nextChargeDate: nextDate, updatedAt: new Date().toISOString() };
+      setPlans((prev) => prev.map((p) => (p.id === plan.id ? updated : p)));
+    }
+    showToast(`Next charge moved to ${formatShortDate(updated.nextChargeDate)}.`);
+  };
+
+  const handleResumePlan = async (plan: Plan) => {
+    let updated: Plan;
+    if (isTauriRuntime()) {
+      updated = await invokeResumePlan(plan.id);
+      const [nextPlans, nextAlerts] = await Promise.all([getPlans(), getAlertHistory()]);
+      setPlans(nextPlans);
+      setAlertHistory(nextAlerts);
+      await scheduleReminderForPlan(updated, settings);
+    } else {
+      const nextDate = advanceDateToUpcoming(plan.nextChargeDate, plan.billingCycle);
+      updated = {
+        ...plan,
+        status: "active",
+        reminderEnabled: true,
+        nextChargeDate: nextDate,
+        updatedAt: new Date().toISOString(),
+      };
+      setPlans((prev) => prev.map((p) => (p.id === plan.id ? updated : p)));
+    }
+    showToast(`${plan.name} resumed.`);
+  };
+
   const handleDeletePlan = async (plan: Plan) => {
     if (isTauriRuntime()) {
       await invokeDeletePlan(plan.id);
@@ -362,6 +401,7 @@ export function App() {
   };
 
   const handleUpdateSettings = async (next: AppSettings) => {
+    triggerHaptic();
     setSettings(next);
     if (isTauriRuntime()) {
       const saved = await invokeUpdateSettings(next);
@@ -501,6 +541,8 @@ export function App() {
               setRoute("add");
             }}
             onMarkCanceled={handleMarkCanceled}
+            onAdvanceCycle={handleAdvanceCycle}
+            onResumePlan={handleResumePlan}
             onDelete={handleDeletePlan}
             onToggleReminder={handleTogglePlanReminder}
           />

@@ -25,6 +25,8 @@ pub fn run() {
             commands::get_plans,
             commands::upsert_plan,
             commands::mark_canceled,
+            commands::advance_plan_cycle,
+            commands::resume_plan,
             commands::delete_plan,
             commands::parse_receipt_email,
             commands::get_settings,

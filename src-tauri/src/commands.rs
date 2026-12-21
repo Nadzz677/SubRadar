@@ -36,6 +36,22 @@ pub fn mark_canceled(db: State<'_, DbState>, id: String) -> Result<Plan, String>
 }
 
 #[tauri::command]
+pub fn advance_plan_cycle(db: State<'_, DbState>, id: String) -> Result<Plan, String> {
+    let conn = lock_db(&db)?;
+    let plan = db::advance_plan_cycle(&conn, &id)?;
+    let _ = notifications::schedule_plan_reminder(&plan);
+    Ok(plan)
+}
+
+#[tauri::command]
+pub fn resume_plan(db: State<'_, DbState>, id: String) -> Result<Plan, String> {
+    let conn = lock_db(&db)?;
+    let plan = db::resume_plan(&conn, &id)?;
+    let _ = notifications::schedule_plan_reminder(&plan);
+    Ok(plan)
+}
+
+#[tauri::command]
 pub fn delete_plan(db: State<'_, DbState>, id: String) -> Result<(), String> {
     let conn = lock_db(&db)?;
     db::delete_plan(&conn, &id)?;

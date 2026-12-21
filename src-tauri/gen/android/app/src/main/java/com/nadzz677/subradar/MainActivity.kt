@@ -1,11 +1,13 @@
 package com.nadzz677.subradar
 
 import android.os.Bundle
+import android.view.HapticFeedbackConstants
 import android.view.View
 import android.webkit.JavascriptInterface
 import android.webkit.WebView
 import androidx.activity.OnBackPressedCallback
 import androidx.activity.enableEdgeToEdge
+import androidx.core.view.WindowCompat
 
 class MainActivity : TauriActivity() {
   override val handleBackNavigation: Boolean = false
@@ -16,6 +18,22 @@ class MainActivity : TauriActivity() {
     fun exitApp() {
       runOnUiThread {
         finish()
+      }
+    }
+
+    @JavascriptInterface
+    fun setSystemBarTheme(isLight: Boolean) {
+      runOnUiThread {
+        val controller = WindowCompat.getInsetsController(window, window.decorView)
+        controller.isAppearanceLightStatusBars = isLight
+        controller.isAppearanceLightNavigationBars = isLight
+      }
+    }
+
+    @JavascriptInterface
+    fun hapticTick() {
+      runOnUiThread {
+        window.decorView.performHapticFeedback(HapticFeedbackConstants.CLOCK_TICK)
       }
     }
   }

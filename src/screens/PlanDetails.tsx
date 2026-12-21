@@ -1,15 +1,18 @@
 import { useState } from "react";
 import {
   ArrowLeft,
+  CalendarCheck,
   ChevronRight,
   Clock,
   ExternalLink,
   Pencil,
+  RotateCcw,
   Trash2,
 } from "lucide-react";
 import { ServiceAvatar } from "../components/ServiceAvatar";
 import { ToggleSwitch } from "../components/ToggleSwitch";
 import { openSafeHttpsUrl } from "../lib/links";
+import { triggerHaptic } from "../lib/native";
 import {
   formatCents,
   formatShortDate,
@@ -24,6 +27,8 @@ interface PlanDetailsProps {
   onBack: () => void;
   onEdit: (plan: Plan) => void;
   onMarkCanceled: (plan: Plan) => Promise<void>;
+  onAdvanceCycle?: (plan: Plan) => Promise<void>;
+  onResumePlan?: (plan: Plan) => Promise<void>;
   onDelete: (plan: Plan) => Promise<void>;
   onToggleReminder: (plan: Plan, enabled: boolean) => Promise<void>;
 }
@@ -33,6 +38,8 @@ export function PlanDetails({
   onBack,
   onEdit,
   onMarkCanceled,
+  onAdvanceCycle,
+  onResumePlan,
   onDelete,
   onToggleReminder,
 }: PlanDetailsProps) {
@@ -60,6 +67,32 @@ export function PlanDetails({
       await onMarkCanceled(plan);
     } catch (err) {
       setError(err instanceof Error ? err.message : "Could not update this plan.");
+    } finally {
+      setBusy(false);
+    }
+  };
+
+  const handleAdvanceCycle = async () => {
+    if (!onAdvanceCycle) return;
+    setError(null);
+    setBusy(true);
+    try {
+      await onAdvanceCycle(plan);
+    } catch (err) {
+      setError(err instanceof Error ? err.message : "Could not advance renewal date.");
+    } finally {
+      setBusy(false);
+    }
+  };
+
+  const handleResumePlan = async () => {
+    if (!onResumePlan) return;
+    setError(null);
+    setBusy(true);
+    try {
+      await onResumePlan(plan);
+    } catch (err) {
+      setError(err instanceof Error ? err.message : "Could not resume this plan.");
     } finally {
       setBusy(false);
     }
@@ -170,10 +203,43 @@ export function PlanDetails({
       </div>
 
       <div className="space-y-2.5">
+        {plan.status === "canceled" && onResumePlan && (
+          <button
+            type="button"
+            disabled={busy}
+            onClick={() => {
+              triggerHaptic();
+              void handleResumePlan();
+            }}
+            className="flex min-h-[52px] w-full items-center justify-center gap-2 rounded-[var(--radius-control)] bg-[var(--color-accent)] text-sm font-semibold text-[var(--color-accent-contrast)] shadow-[var(--shadow-card)] transition-all hover:bg-[var(--color-accent-hover)] active:scale-[0.985] disabled:opacity-60"
+          >
+            <RotateCcw size={16} />
+            Resume Plan
+          </button>
+        )}
+
+        {plan.status === "active" && onAdvanceCycle && (
+          <button
+            type="button"
+            disabled={busy}
+            onClick={() => {
+              triggerHaptic();
+              void handleAdvanceCycle();
+            }}
+            className="flex min-h-[50px] w-full items-center justify-center gap-2 rounded-[var(--radius-control)] border border-[var(--color-border)] bg-[var(--color-surface)] text-sm font-semibold text-[var(--color-accent)] shadow-[var(--shadow-card)] transition-transform active:scale-[0.985] disabled:opacity-60"
+          >
+            <CalendarCheck size={16} />
+            Mark Renewed ({plan.billingCycle === "yearly" ? "+1 yr" : "+1 mo"})
+          </button>
+        )}
+
         <button
           type="button"
-          onClick={handleOpenCancel}
-          className="flex min-h-[52px] w-full items-center justify-center gap-2 rounded-[var(--radius-control)] border border-[var(--color-danger-border)] bg-[var(--color-danger-soft)] text-sm font-semibold text-[var(--color-danger)] transition-opacity active:opacity-85"
+          onClick={() => {
+            triggerHaptic();
+            void handleOpenCancel();
+          }}
+          className="flex min-h-[52px] w-full items-center justify-center gap-2 rounded-[var(--radius-control)] border border-[var(--color-danger-border)] bg-[var(--color-danger-soft)] text-sm font-semibold text-[var(--color-danger)] transition-all active:scale-[0.985] active:opacity-85"
         >
           Open Cancel Page
           <ExternalLink size={16} />
@@ -183,8 +249,11 @@ export function PlanDetails({
           <button
             type="button"
             disabled={busy}
-            onClick={handleMarkCanceled}
-            className="min-h-[50px] w-full rounded-[var(--radius-control)] border border-[var(--color-border)] bg-[var(--color-surface)] text-sm font-semibold text-[var(--color-text)] shadow-[var(--shadow-card)] disabled:opacity-60"
+            onClick={() => {
+              triggerHaptic();
+              void handleMarkCanceled();
+            }}
+            className="min-h-[50px] w-full rounded-[var(--radius-control)] border border-[var(--color-border)] bg-[var(--color-surface)] text-sm font-semibold text-[var(--color-text)] shadow-[var(--shadow-card)] transition-transform active:scale-[0.985] disabled:opacity-60"
           >
             Mark as Canceled
           </button>

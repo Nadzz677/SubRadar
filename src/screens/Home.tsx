@@ -3,6 +3,7 @@ import { BarChart3, ChevronRight, PieChart } from "lucide-react";
 import { SubRadarLogo } from "../components/SubRadarLogo";
 import { ServiceAvatar } from "../components/ServiceAvatar";
 import { assignDistinctColors, contrastInkForHex } from "../data/servicePresets";
+import { triggerHaptic } from "../lib/native";
 import {
   calculateSpendingShares,
   calculateSpendingTotals,
@@ -249,6 +250,7 @@ export function Home({
   const selectedSegment = segments.find((seg) => seg.key === selectedSliceKey) ?? null;
 
   const handleSliceToggle = (key: string) => {
+    triggerHaptic();
     setSelectedSliceKey((prev) => (prev === key ? null : key));
   };
 
@@ -277,8 +279,11 @@ export function Home({
                       key={opt}
                       type="button"
                       aria-pressed={active}
-                      onClick={() => setPeriod(opt)}
-                      className={`min-h-[28px] rounded-full px-2.5 text-[11px] font-semibold transition-colors ${
+                      onClick={() => {
+                        triggerHaptic();
+                        setPeriod(opt);
+                      }}
+                      className={`min-h-[28px] rounded-full px-2.5 text-[11px] font-semibold transition-all active:scale-95 ${
                         active
                           ? "bg-[var(--color-surface)] text-[var(--color-text)] shadow-sm"
                           : "text-[var(--color-text-secondary)]"
@@ -301,8 +306,11 @@ export function Home({
                       type="button"
                       aria-label="Bar chart view"
                       aria-pressed={chartMode === "bar"}
-                      onClick={() => setChartMode("bar")}
-                      className={`flex h-[28px] w-7 items-center justify-center rounded-full transition-colors ${
+                      onClick={() => {
+                        triggerHaptic();
+                        setChartMode("bar");
+                      }}
+                      className={`flex h-[28px] w-7 items-center justify-center rounded-full transition-all active:scale-95 ${
                         chartMode === "bar"
                           ? "bg-[var(--color-surface)] text-[var(--color-accent)] shadow-sm"
                           : "text-[var(--color-text-secondary)]"
@@ -314,8 +322,11 @@ export function Home({
                       type="button"
                       aria-label="Pie chart view"
                       aria-pressed={chartMode === "pie"}
-                      onClick={() => setChartMode("pie")}
-                      className={`flex h-[28px] w-7 items-center justify-center rounded-full transition-colors ${
+                      onClick={() => {
+                        triggerHaptic();
+                        setChartMode("pie");
+                      }}
+                      className={`flex h-[28px] w-7 items-center justify-center rounded-full transition-all active:scale-95 ${
                         chartMode === "pie"
                           ? "bg-[var(--color-surface)] text-[var(--color-accent)] shadow-sm"
                           : "text-[var(--color-text-secondary)]"
@@ -344,7 +355,8 @@ export function Home({
 
           {/* Breakdown chart: Bar or Big Seamless Donut */}
           {segments.length > 0 && totalBarCents > 0 && (
-            chartMode === "bar" ? (
+            <div key={`${period}-${chartMode}`} className="chart-enter">
+            {chartMode === "bar" ? (
               <div className="space-y-3 pt-1">
                 <div
                   className="flex h-2.5 w-full overflow-hidden rounded-full bg-[var(--color-surface-muted)]"
@@ -422,7 +434,7 @@ export function Home({
                         key={seg.key}
                         type="button"
                         onClick={() => handleSliceToggle(seg.key)}
-                        className={`flex items-center justify-between gap-2 rounded-xl border px-2.5 py-2 text-left transition-colors ${
+                        className={`flex items-center justify-between gap-2 rounded-xl border px-2.5 py-2 text-left transition-all active:scale-[0.98] ${
                           active
                             ? "border-[var(--color-accent)] bg-[var(--color-accent-soft)]"
                             : "border-[var(--color-border)] bg-[var(--color-bg)]"
@@ -446,7 +458,8 @@ export function Home({
                   })}
                 </div>
               </div>
-            )
+            )}
+            </div>
           )}
 
           {/* Crisp hairline summary strip */}
@@ -534,8 +547,11 @@ export function Home({
               <button
                 key={plan.id}
                 type="button"
-                onClick={() => onSelectPlan(plan.id)}
-                className="flex min-h-[74px] w-full items-center gap-3 px-4 py-3 text-left transition-colors hover:bg-[var(--color-surface-muted)]/40"
+                onClick={() => {
+                  triggerHaptic();
+                  onSelectPlan(plan.id);
+                }}
+                className="flex min-h-[74px] w-full items-center gap-3 px-4 py-3 text-left transition-all hover:bg-[var(--color-surface-muted)]/40 active:scale-[0.99] active:opacity-90"
               >
                 <ServiceAvatar
                   name={plan.name}

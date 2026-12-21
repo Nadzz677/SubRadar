@@ -320,6 +320,46 @@ export function addDaysToIsoDate(isoDate: string, deltaDays: number): string {
   return todayIsoLocal(date);
 }
 
+function daysInCalendarMonth(year: number, monthIndexZero: number): number {
+  return new Date(year, monthIndexZero + 1, 0).getDate();
+}
+
+/** Adds whole calendar months while clamping month-end days (e.g., Jan 31 + 1 mo -> Feb 28/29). */
+export function addMonthsToIsoDate(isoDate: string, deltaMonths: number): string {
+  const [yRaw, mRaw, dRaw] = isoDate.split("-").map((part) => Number.parseInt(part, 10));
+  const totalMonths = (yRaw || 2026) * 12 + ((mRaw || 1) - 1) + deltaMonths;
+  const targetYear = Math.floor(totalMonths / 12);
+  const targetMonthIndex = ((totalMonths % 12) + 12) % 12;
+  const maxDay = daysInCalendarMonth(targetYear, targetMonthIndex);
+  const clampedDay = Math.min(dRaw || 1, maxDay);
+  const month = String(targetMonthIndex + 1).padStart(2, "0");
+  const day = String(clampedDay).padStart(2, "0");
+  return `${targetYear}-${month}-${day}`;
+}
+
+/** Advances an ISO date by 1 billing cycle with calendar-accurate month-end clamping. */
+export function advanceDateByCycle(isoDate: string, cycle: BillingCycle): string {
+  return addMonthsToIsoDate(isoDate, cycle === "yearly" ? 12 : 1);
+}
+
+/** Advances an ISO date by whole cycles until it is on or after today (local). */
+export function advanceDateToUpcoming(
+  isoDate: string,
+  cycle: BillingCycle,
+  now: Date = new Date()
+): string {
+  const today = todayIsoLocal(now);
+  if (isoDate >= today) return isoDate;
+  const step = cycle === "yearly" ? 12 : 1;
+  let count = 1;
+  while (count <= 600) {
+    const candidate = addMonthsToIsoDate(isoDate, step * count);
+    if (candidate >= today) return candidate;
+    count += 1;
+  }
+  return addMonthsToIsoDate(isoDate, step);
+}
+
 export function daysUntilDate(isoDate: string, now: Date = new Date()): number {
   const todayStart = new Date(now.getFullYear(), now.getMonth(), now.getDate()).getTime();
   const targetStart = new Date(

@@ -5,8 +5,10 @@ import { LogoPickerModal } from "../components/LogoPickerModal";
 import { ServiceAvatar } from "../components/ServiceAvatar";
 import { ToggleSwitch } from "../components/ToggleSwitch";
 import { toPresetLogoData, type ServiceLogoPreset } from "../data/servicePresets";
+import { triggerHaptic } from "../lib/native";
 import {
   addDaysToIsoDate,
+  addMonthsToIsoDate,
   centsToInputValue,
   formatCents,
   formatFullDate,
@@ -93,9 +95,13 @@ export function AddPlan({
 
   const handleSelectPresetLogo = (preset: ServiceLogoPreset) => {
     setError(null);
+    triggerHaptic();
     setLogoData(toPresetLogoData(preset.id));
     if (!name.trim()) {
       setName(preset.name);
+    }
+    if (!cancelUrl.trim() && preset.manageUrl) {
+      setCancelUrl(preset.manageUrl);
     }
   };
 
@@ -434,7 +440,7 @@ export function AddPlan({
             </div>
           </div>
 
-          <div className="space-y-1.5">
+          <div className="space-y-2">
             <label htmlFor="next-charge-date" className="text-sm font-semibold">
               Next Charge Date
             </label>
@@ -447,6 +453,39 @@ export function AddPlan({
                 onChange={(e) => setNextChargeDate(e.target.value)}
                 className="w-full bg-transparent text-sm text-[var(--color-text)] focus:outline-none"
               />
+            </div>
+            <div
+              className="flex flex-wrap gap-1.5"
+              role="group"
+              aria-label="Quick charge dates"
+            >
+              {(
+                [
+                  { label: "+7 days", iso: addDaysToIsoDate(todayIsoLocal(), 7) },
+                  { label: "+14 days", iso: addDaysToIsoDate(todayIsoLocal(), 14) },
+                  { label: "+1 month", iso: addMonthsToIsoDate(todayIsoLocal(), 1) },
+                  { label: "+1 year", iso: addMonthsToIsoDate(todayIsoLocal(), 12) },
+                ] as const
+              ).map((chip) => {
+                const active = nextChargeDate === chip.iso;
+                return (
+                  <button
+                    key={chip.label}
+                    type="button"
+                    onClick={() => {
+                      triggerHaptic();
+                      setNextChargeDate(chip.iso);
+                    }}
+                    className={`min-h-[34px] rounded-full px-3 text-xs font-semibold transition-all active:scale-[0.97] ${
+                      active
+                        ? "bg-[var(--color-accent)] text-[var(--color-accent-contrast)]"
+                        : "bg-[var(--color-surface-muted)] text-[var(--color-text-secondary)]"
+                    }`}
+                  >
+                    {chip.label}
+                  </button>
+                );
+              })}
             </div>
           </div>
 
@@ -571,7 +610,7 @@ export function AddPlan({
             type="button"
             onClick={handleSubmit}
             disabled={isSaving}
-            className="min-h-[52px] w-full rounded-[var(--radius-control)] bg-[var(--color-accent)] text-sm font-semibold text-[var(--color-accent-contrast)] shadow-[var(--shadow-card)] transition-colors hover:bg-[var(--color-accent-hover)] disabled:opacity-60"
+            className="min-h-[52px] w-full rounded-[var(--radius-control)] bg-[var(--color-accent)] text-sm font-semibold text-[var(--color-accent-contrast)] shadow-[var(--shadow-card)] transition-all hover:bg-[var(--color-accent-hover)] active:scale-[0.985] disabled:opacity-60"
           >
             {isSaving ? "Saving..." : editingPlan ? "Save Changes" : "Save Plan"}
           </button>

@@ -4,8 +4,9 @@ use std::sync::Mutex;
 use rusqlite::{params, Connection, OptionalExtension, Row};
 
 use crate::models::{
-    generate_id, now_iso_utc, shift_iso_date, validate_plan_fields, AlertHistoryEntry, AppSettings,
-    BackupPayload, BillingCycle, Currency, Plan, PlanStatus, ThemeMode, UpsertPlanInput,
+    advance_date_by_cycle, advance_date_to_upcoming, generate_id, now_iso_utc, shift_iso_date,
+    today_utc_date, validate_plan_fields, AlertHistoryEntry, AppSettings, BackupPayload,
+    BillingCycle, Currency, Plan, PlanStatus, ThemeMode, UpsertPlanInput,
 };
 
 pub const CURRENT_SCHEMA_VERSION: u32 = 4;
@@ -472,6 +473,59 @@ pub fn mark_plan_canceled(conn: &Connection, id: &str) -> Result<Plan, String> {
 
     tx.commit()
         .map_err(|e| format!("Failed to finish updating plan: {e}"))?;
+
+    Ok(plan)
+}
+
+pub fn advance_plan_cycle(conn: &Connection, id: &str) -> Result<Plan, String> {
+    let mut plan = get_plan_by_id(conn, id)?.ok_or_else(|| "Plan not found.".to_string())?;
+    if plan.status == PlanStatus::Canceled {
+        return Err("Resume this plan before advancing its renewal date.".to_string());
+    }
+
+    let stepped = advance_date_by_cycle(&plan.next_charge_date, &plan.billing_cycle)?;
+    let next_date = advance_date_to_upcoming(&stepped, &plan.billing_cycle, today_utc_date())?;
+    plan.next_charge_date = next_date;
+    plan.updated_at = now_iso_utc();
+
+    let tx = conn
+        .unchecked_transaction()
+        .map_err(|e| format!("Failed to start renewal transaction: {e}"))?;
+
+    tx.execute(
+        "UPDATE plans SET next_charge_date = ?2, updated_at = ?3 WHERE id = ?1",
+        params![plan.id, plan.next_charge_date, plan.updated_at],
+    )
+    .map_err(|e| format!("Failed to advance renewal date: {e}"))?;
+
+    sync_scheduled_alert(&tx, &plan)?;
+    tx.commit()
+        .map_err(|e| format!("Failed to finish advancing renewal date: {e}"))?;
+
+    Ok(plan)
+}
+
+pub fn resume_plan(conn: &Connection, id: &str) -> Result<Plan, String> {
+    let mut plan = get_plan_by_id(conn, id)?.ok_or_else(|| "Plan not found.".to_string())?;
+    plan.status = PlanStatus::Active;
+    plan.reminder_enabled = true;
+    plan.next_charge_date =
+        advance_date_to_upcoming(&plan.next_charge_date, &plan.billing_cycle, today_utc_date())?;
+    plan.updated_at = now_iso_utc();
+
+    let tx = conn
+        .unchecked_transaction()
+        .map_err(|e| format!("Failed to start resume transaction: {e}"))?;
+
+    tx.execute(
+        "UPDATE plans SET status = 'active', reminder_enabled = 1, next_charge_date = ?2, updated_at = ?3 WHERE id = ?1",
+        params![plan.id, plan.next_charge_date, plan.updated_at],
+    )
+    .map_err(|e| format!("Failed to resume plan: {e}"))?;
+
+    sync_scheduled_alert(&tx, &plan)?;
+    tx.commit()
+        .map_err(|e| format!("Failed to finish resuming plan: {e}"))?;
 
     Ok(plan)
 }
@@ -963,5 +1017,51 @@ mod tests {
         };
         update_settings(&conn, forest_settings.clone()).unwrap();
         assert_eq!(get_settings(&conn).unwrap().theme, ThemeMode::Forest);
+    }
+
+    #[test]
+    fn advance_plan_cycle_and_resume_plan_update_dates_and_alerts() {
+        let conn = Connection::open_in_memory().expect("in-memory db");
+        conn.execute_batch("PRAGMA foreign_keys = ON;").unwrap();
+        run_migrations(&conn).expect("migrations");
+
+        // Future monthly plan on Jan 31 -> Feb 28
+        let created = upsert_plan(
+            &conn,
+            UpsertPlanInput {
+                next_charge_date: "2030-01-31".to_string(),
+                ..sample_input("Spotify", PlanStatus::Active)
+            },
+        )
+        .unwrap();
+
+        let advanced = advance_plan_cycle(&conn, &created.id).unwrap();
+        assert_eq!(advanced.next_charge_date, "2030-02-28");
+        let alerts = list_alert_history(&conn).unwrap();
+        assert!(alerts
+            .iter()
+            .any(|a| a.status == "scheduled" && a.scheduled_for == "2030-02-26T09:00:00"));
+
+        // Cancel plan -> cannot advance until resumed
+        let canceled = mark_plan_canceled(&conn, &created.id).unwrap();
+        assert_eq!(canceled.status, PlanStatus::Canceled);
+        assert!(advance_plan_cycle(&conn, &created.id).is_err());
+
+        // Put an old past date on a canceled plan, then resume -> moves to upcoming and re-enables reminders
+        let old_canceled = upsert_plan(
+            &conn,
+            UpsertPlanInput {
+                next_charge_date: "2020-01-15".to_string(),
+                reminder_enabled: false,
+                ..sample_input("Netflix", PlanStatus::Canceled)
+            },
+        )
+        .unwrap();
+        let resumed = resume_plan(&conn, &old_canceled.id).unwrap();
+        assert_eq!(resumed.status, PlanStatus::Active);
+        assert!(resumed.reminder_enabled);
+        let (ty, tm, td) = today_utc_date();
+        let today_iso = crate::models::format_iso_date(ty, tm, td);
+        assert!(resumed.next_charge_date >= today_iso);
     }
 }

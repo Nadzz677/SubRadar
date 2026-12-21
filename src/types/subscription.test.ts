@@ -1,7 +1,14 @@
 import { describe, expect, it } from "vitest";
-import { assignDistinctColors, contrastInkForHex } from "../data/servicePresets";
+import {
+  assignDistinctColors,
+  contrastInkForHex,
+  SERVICE_LOGO_PRESETS,
+} from "../data/servicePresets";
 import {
   addDaysToIsoDate,
+  addMonthsToIsoDate,
+  advanceDateByCycle,
+  advanceDateToUpcoming,
   calculateSpendingShares,
   calculateSpendingTotals,
   daysUntilDate,
@@ -119,6 +126,27 @@ describe("date, reminder, and URL helpers", () => {
     expect(addDaysToIsoDate("2024-03-01", -1)).toBe("2024-02-29");
     expect(addDaysToIsoDate("2026-12-31", 1)).toBe("2027-01-01");
     expect(daysUntilDate("2026-12-24", new Date(2026, 11, 20))).toBe(4);
+  });
+
+  it("advances billing cycles with month-end and leap-year clamping", () => {
+    expect(addMonthsToIsoDate("2026-01-31", 1)).toBe("2026-02-28");
+    expect(addMonthsToIsoDate("2024-01-31", 1)).toBe("2024-02-29");
+    expect(advanceDateByCycle("2026-12-15", "monthly")).toBe("2027-01-15");
+    expect(advanceDateByCycle("2024-02-29", "yearly")).toBe("2025-02-28");
+    expect(
+      advanceDateToUpcoming("2026-08-31", "monthly", new Date(2026, 11, 21))
+    ).toBe("2026-12-31");
+    expect(
+      advanceDateToUpcoming("2027-02-10", "monthly", new Date(2026, 11, 21))
+    ).toBe("2027-02-10");
+  });
+
+  it("validates every preset official manageUrl as safe https://", () => {
+    const presetsWithUrl = SERVICE_LOGO_PRESETS.filter((p) => p.manageUrl);
+    expect(presetsWithUrl.length).toBeGreaterThanOrEqual(30);
+    for (const preset of presetsWithUrl) {
+      expect(validateHttpsUrl(preset.manageUrl ?? "")).toBeNull();
+    }
   });
 
   it("formats time-left labels deterministically", () => {

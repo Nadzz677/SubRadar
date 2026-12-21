@@ -1,7 +1,12 @@
 import { fireEvent, render, screen, waitFor } from "@testing-library/react";
 import { describe, expect, it, vi } from "vitest";
 import { AddPlan } from "./AddPlan";
-import { DEFAULT_SETTINGS } from "../types/subscription";
+import {
+  addDaysToIsoDate,
+  addMonthsToIsoDate,
+  DEFAULT_SETTINGS,
+  todayIsoLocal,
+} from "../types/subscription";
 
 describe("AddPlan screen", () => {
   it("validates empty name, invalid price, and non-https cancel link", async () => {
@@ -132,6 +137,9 @@ describe("AddPlan screen", () => {
     fireEvent.click(screen.getByRole("button", { name: /Google One/i }));
 
     expect(screen.getByLabelText("Service Name")).toHaveValue("Google One");
+    expect(screen.getByLabelText("Cancel Link (optional)")).toHaveValue(
+      "https://one.google.com/settings"
+    );
     fireEvent.change(screen.getByLabelText(/Price/), { target: { value: "1.99" } });
     fireEvent.click(screen.getByRole("button", { name: "Save Plan" }));
 
@@ -140,9 +148,37 @@ describe("AddPlan screen", () => {
         expect.objectContaining({
           name: "Google One",
           logoData: "preset:google-one",
+          cancelUrl: "https://one.google.com/settings",
           priceCents: 199,
         })
       );
     });
+  });
+
+  it("supports quick date shortcuts and preserves user-entered cancel link when picking a preset", () => {
+    render(
+      <AddPlan
+        settings={DEFAULT_SETTINGS}
+        onSave={vi.fn()}
+        onParseEmail={vi.fn()}
+      />
+    );
+
+    const dateInput = screen.getByLabelText("Next Charge Date");
+    fireEvent.click(screen.getByRole("button", { name: "+7 days" }));
+    expect(dateInput).toHaveValue(addDaysToIsoDate(todayIsoLocal(), 7));
+
+    fireEvent.click(screen.getByRole("button", { name: "+1 month" }));
+    expect(dateInput).toHaveValue(addMonthsToIsoDate(todayIsoLocal(), 1));
+
+    // User types custom link first; selecting preset must NOT overwrite it
+    fireEvent.change(screen.getByLabelText("Cancel Link (optional)"), {
+      target: { value: "https://custom.example/manage" },
+    });
+    fireEvent.click(screen.getByRole("button", { name: "Choose logo photo" }));
+    fireEvent.click(screen.getByRole("button", { name: /Spotify/i }));
+    expect(screen.getByLabelText("Cancel Link (optional)")).toHaveValue(
+      "https://custom.example/manage"
+    );
   });
 });

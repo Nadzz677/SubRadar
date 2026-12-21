@@ -27,6 +27,14 @@ export function markCanceled(id: string): Promise<Plan> {
   return invoke<Plan>("mark_canceled", { id });
 }
 
+export function advancePlanCycle(id: string): Promise<Plan> {
+  return invoke<Plan>("advance_plan_cycle", { id });
+}
+
+export function resumePlan(id: string): Promise<Plan> {
+  return invoke<Plan>("resume_plan", { id });
+}
+
 export function deletePlan(id: string): Promise<void> {
   return invoke<void>("delete_plan", { id });
 }

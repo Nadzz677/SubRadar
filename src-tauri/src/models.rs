@@ -436,6 +436,65 @@ pub fn shift_iso_date(value: &str, delta_days: i64) -> Result<String, String> {
     Ok(format_iso_date(ny, nm, nd))
 }
 
+/// Advances an ISO date by exactly one billing cycle (clamping month-end days safely, e.g., Jan 31 -> Feb 28/29).
+pub fn advance_date_by_cycle(value: &str, cycle: &BillingCycle) -> Result<String, String> {
+    let (y, m, d) = parse_iso_date(value)?;
+    let (ny, nm) = match cycle {
+        BillingCycle::Monthly => {
+            if m == 12 {
+                (y + 1, 1)
+            } else {
+                (y, m + 1)
+            }
+        }
+        BillingCycle::Yearly => (y + 1, m),
+    };
+    if ny > 2100 {
+        return Err("Next charge date is too far in the future.".to_string());
+    }
+    let nd = d.min(days_in_month(ny, nm));
+    Ok(format_iso_date(ny, nm, nd))
+}
+
+/// Advances an ISO date by whole billing cycles until it lands on or after `today`.
+pub fn advance_date_to_upcoming(
+    value: &str,
+    cycle: &BillingCycle,
+    today: (i64, u32, u32),
+) -> Result<String, String> {
+    let (mut y, mut m, mut d) = parse_iso_date(value)?;
+    let today_days = days_from_civil(today.0, today.1, today.2);
+    if days_from_civil(y, m, d) >= today_days {
+        return Ok(format_iso_date(y, m, d));
+    }
+
+    let original_day = d;
+    for _ in 0..600 {
+        match cycle {
+            BillingCycle::Monthly => {
+                if m == 12 {
+                    y += 1;
+                    m = 1;
+                } else {
+                    m += 1;
+                }
+            }
+            BillingCycle::Yearly => {
+                y += 1;
+            }
+        }
+        if y > 2100 {
+            return Err("Next charge date is too far in the future.".to_string());
+        }
+        d = original_day.min(days_in_month(y, m));
+        if days_from_civil(y, m, d) >= today_days {
+            return Ok(format_iso_date(y, m, d));
+        }
+    }
+
+    Ok(format_iso_date(y, m, d))
+}
+
 pub fn today_utc_date() -> (i64, u32, u32) {
     let secs = SystemTime::now()
         .duration_since(UNIX_EPOCH)
@@ -488,6 +547,34 @@ mod tests {
         assert_eq!(shift_iso_date("2024-03-01", -1).unwrap(), "2024-02-29");
         assert_eq!(shift_iso_date("2026-03-01", -1).unwrap(), "2026-02-28");
         assert_eq!(shift_iso_date("2026-12-31", 1).unwrap(), "2027-01-01");
+    }
+
+    #[test]
+    fn advances_dates_by_cycle_with_month_end_clamping() {
+        assert_eq!(
+            advance_date_by_cycle("2026-01-31", &BillingCycle::Monthly).unwrap(),
+            "2026-02-28"
+        );
+        assert_eq!(
+            advance_date_by_cycle("2024-01-31", &BillingCycle::Monthly).unwrap(),
+            "2024-02-29"
+        );
+        assert_eq!(
+            advance_date_by_cycle("2026-12-15", &BillingCycle::Monthly).unwrap(),
+            "2027-01-15"
+        );
+        assert_eq!(
+            advance_date_by_cycle("2024-02-29", &BillingCycle::Yearly).unwrap(),
+            "2025-02-28"
+        );
+        assert_eq!(
+            advance_date_to_upcoming("2026-08-31", &BillingCycle::Monthly, (2026, 12, 21)).unwrap(),
+            "2026-12-31"
+        );
+        assert_eq!(
+            advance_date_to_upcoming("2027-01-10", &BillingCycle::Monthly, (2026, 12, 21)).unwrap(),
+            "2027-01-10"
+        );
     }
 
     #[test]

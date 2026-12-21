@@ -1,44 +1,63 @@
 import {
   si1password,
+  siAirtable,
+  siAnthropic,
   siApplearcade,
   siApplemusic,
+  siApplepodcasts,
   siAppletv,
+  siAudible,
   siBitwarden,
   siClaude,
   siCloudflare,
   siCrunchyroll,
+  siCursor,
   siDeezer,
+  siDigitalocean,
   siDiscord,
   siDropbox,
   siDuolingo,
   siEvernote,
   siExpressvpn,
   siFigma,
+  siFramer,
   siGithub,
   siGithubcopilot,
+  siGitlab,
   siGoogle,
   siGooglecloud,
   siGoogledrive,
+  siGooglegemini,
   siGoogleplay,
   siGrab,
   siGrammarly,
   siHbomax,
   siHeadspace,
   siIcloud,
+  siInstagram,
+  siJetbrains,
   siLinear,
+  siMedium,
   siMeta,
+  siMiro,
   siNetflix,
   siNordvpn,
   siNotion,
   siObsidian,
   siParamountplus,
   siPatreon,
+  siPerplexity,
   siPlaystation,
   siProton,
+  siRaycast,
+  siShopify,
   siSoundcloud,
   siSpotify,
   siSteam,
   siStrava,
+  siStripe,
+  siSubstack,
+  siSupabase,
   siSurfshark,
   siTelegram,
   siTidal,
@@ -46,9 +65,12 @@ import {
   siTodoist,
   siTrello,
   siTwitch,
+  siVercel,
+  siWebflow,
   siWhatsapp,
   siX,
   siYoutube,
+  siYoutubemusic,
   siZoom,
 } from "simple-icons";
 
@@ -56,186 +78,397 @@ export interface ServiceLogoPreset {
   id: string;
   name: string;
   label: string;
+  /** Uniform sleek dark app-icon tile background (Spotify-style). */
   bg: string;
+  /** Authentic brand color for the vector logo mark & chart slice. */
   fg: string;
   svgPath: string;
+  /** Optional explicit color for Spending Bar/Pie charts (defaults to fg). */
+  chartColor?: string;
   /** Verified official https:// subscription/account management page. */
   manageUrl?: string;
+}
+
+const DARK_ICON_TILE = "#121212";
+
+// Returns a crisp brand color visible on #121212 dark tiles (very dark hexes become white).
+function visibleOnDarkTile(hex: string): string {
+  const clean = hex.replace("#", "").trim();
+  const num = Number.parseInt(clean.length === 3 ? clean.replace(/(.)/g, "$1$1") : clean, 16);
+  const r = (num >> 16) & 255;
+  const g = (num >> 8) & 255;
+  const b = num & 255;
+  const luminance = (0.2126 * r + 0.7152 * g + 0.0722 * b) / 255;
+  return luminance < 0.14 ? "#FFFFFF" : `#${clean.toUpperCase()}`;
 }
 
 function fromSimpleIcon(
   id: string,
   name: string,
   icon: { path: string; hex: string },
-  options?: { label?: string; bg?: string; fg?: string; manageUrl?: string }
+  options?: { label?: string; fg?: string; chartColor?: string; manageUrl?: string }
 ): ServiceLogoPreset {
+  const fg = options?.fg ?? visibleOnDarkTile(icon.hex);
   return {
     id,
     name,
     label: options?.label ?? name,
-    bg: options?.bg ?? `#${icon.hex}`,
-    fg: options?.fg ?? "#FFFFFF",
+    bg: DARK_ICON_TILE,
+    fg,
+    chartColor: options?.chartColor ?? fg,
     svgPath: icon.path,
     manageUrl: options?.manageUrl,
   };
 }
 
+// Custom crisp geometric monochrome marks for services absent from simple-icons.
+const CHATGPT_KNOT_PATH =
+  "M22.2819 9.8211a5.9847 5.9847 0 0 0-.5157-4.9108 6.0462 6.0462 0 0 0-6.5098-2.9A6.0651 6.0651 0 0 0 4.9807 4.1818a5.9847 5.9847 0 0 0-3.9977 2.9 6.0462 6.0462 0 0 0 .7427 7.0966 5.98 5.98 0 0 0 .511 4.9107 6.051 6.051 0 0 0 6.5146 2.9001A5.9847 5.9847 0 0 0 13.2599 24a6.0557 6.0557 0 0 0 5.7718-4.2058 5.9894 5.9894 0 0 0 3.9977-2.9001 6.0557 6.0557 0 0 0-.7475-7.0729zm-9.022 12.6081a4.4755 4.4755 0 0 1-2.8764-1.0408l.1419-.0804 4.7783-2.7582a.7948.7948 0 0 0 .3927-.6813v-6.7369l2.02 1.1686a.071.071 0 0 1 .038.052v5.5826a4.504 4.504 0 0 1-4.4945 4.4944zm-9.6607-4.1254a4.4708 4.4708 0 0 1-.5346-3.0137l.142.0852 4.783 2.7582a.7712.7712 0 0 0 .7806 0l5.8428-3.3685v2.3324a.0804.0804 0 0 1-.0332.0615L9.74 19.9502a4.4992 4.4992 0 0 1-6.1408-1.6464zM2.3408 7.8956a4.485 4.485 0 0 1 2.3655-1.9728V11.6a.7664.7664 0 0 0 .3879.6765l5.8144 3.3543-2.0201 1.1685a.0757.0757 0 0 1-.071 0l-4.8303-2.7865A4.504 4.504 0 0 1 2.3408 7.872zm16.5963 3.8558L13.1038 8.364 15.1192 7.2a.0757.0757 0 0 1 .071 0l4.8303 2.7913a4.4944 4.4944 0 0 1-.6765 8.1042v-5.6772a.79.79 0 0 0-.407-.667zm2.0107-3.0231l-.142-.0852-4.7735-2.7818a.7759.7759 0 0 0-.7854 0L9.409 9.2297V6.8974a.0662.0662 0 0 1 .0284-.0615l4.8303-2.7866a4.4992 4.4992 0 0 1 6.6802 4.66zM8.3065 12.863l-2.02-1.1638a.0804.0804 0 0 1-.038-.0567V6.0742a4.4992 4.4992 0 0 1 7.3757-3.4537l-.142.0805L8.704 5.459a.7948.7948 0 0 0-.3927.6813zm1.0976-2.3654l2.602-1.4998 2.6069 1.4998v2.9994l-2.5974 1.4997-2.6067-1.4997Z";
+
+const ONEDRIVE_CLOUD_PATH =
+  "M6.5 19h11.2a4.3 4.3 0 0 0 .9-8.5A5.7 5.7 0 0 0 7.6 8.2 4.1 4.1 0 0 0 6.5 19Z";
+
+const MICROSOFT_GRID_PATH =
+  "M2 2h9.5v9.5H2V2zm10.5 0H22v9.5h-9.5V2zM2 12.5h9.5V22H2v-9.5zm10.5 0H22V22h-9.5v-9.5z";
+
 export const SERVICE_LOGO_PRESETS: readonly ServiceLogoPreset[] = [
+  // Featured & Music / Video
   fromSimpleIcon("spotify", "Spotify", siSpotify, {
+    fg: "#1ED760",
     manageUrl: "https://www.spotify.com/account/overview/",
   }),
   fromSimpleIcon("youtube", "YouTube Premium", siYoutube, {
     label: "YouTube",
+    fg: "#FF0033",
+    manageUrl: "https://www.youtube.com/paid_memberships",
+  }),
+  fromSimpleIcon("youtube-music", "YouTube Music", siYoutubemusic, {
+    label: "YT Music",
+    fg: "#FF0033",
     manageUrl: "https://www.youtube.com/paid_memberships",
   }),
   fromSimpleIcon("netflix", "Netflix", siNetflix, {
+    fg: "#E50914",
     manageUrl: "https://www.netflix.com/cancelplan",
   }),
-  fromSimpleIcon("google-one", "Google One", siGoogle, {
-    label: "Google One",
-    bg: "#4285F4",
-    manageUrl: "https://one.google.com/settings",
-  }),
   fromSimpleIcon("apple-music", "Apple Music", siApplemusic, {
-    manageUrl: "https://apps.apple.com/account/subscriptions",
-  }),
-  fromSimpleIcon("icloud", "iCloud+", siIcloud, {
-    bg: "#0A84FF",
+    fg: "#FA243C",
     manageUrl: "https://apps.apple.com/account/subscriptions",
   }),
   fromSimpleIcon("apple-tv", "Apple TV+", siAppletv, {
-    bg: "#1A2130",
+    fg: "#FFFFFF",
     manageUrl: "https://apps.apple.com/account/subscriptions",
   }),
   fromSimpleIcon("apple-arcade", "Apple Arcade", siApplearcade, {
     label: "Arcade",
-    bg: "#1A2130",
+    fg: "#FFFFFF",
     manageUrl: "https://apps.apple.com/account/subscriptions",
   }),
+  fromSimpleIcon("apple-podcasts", "Apple Podcasts", siApplepodcasts, {
+    label: "Podcasts",
+    fg: "#A855F7",
+    manageUrl: "https://apps.apple.com/account/subscriptions",
+  }),
+
+  // AI Assistants
+  {
+    id: "chatgpt",
+    name: "ChatGPT",
+    label: "ChatGPT",
+    bg: DARK_ICON_TILE,
+    fg: "#10A37F",
+    chartColor: "#10A37F",
+    svgPath: CHATGPT_KNOT_PATH,
+    manageUrl: "https://chatgpt.com/",
+  },
+  fromSimpleIcon("gemini", "Google Gemini", siGooglegemini, {
+    label: "Gemini",
+    fg: "#A78BFA",
+    manageUrl: "https://gemini.google.com/",
+  }),
   fromSimpleIcon("claude", "Claude", siClaude, {
-    bg: "#D97757",
+    fg: "#D97757",
     manageUrl: "https://claude.ai/",
   }),
-  fromSimpleIcon("max", "Max", siHbomax, {
-    bg: "#002BE7",
-    manageUrl: "https://www.hbomax.com/subscription",
+  fromSimpleIcon("anthropic", "Anthropic", siAnthropic, {
+    fg: "#E5A58A",
+    manageUrl: "https://claude.ai/",
   }),
-  fromSimpleIcon("paramount", "Paramount+", siParamountplus, {
-    bg: "#0064FF",
-    manageUrl: "https://www.paramountplus.com/account",
+  fromSimpleIcon("perplexity", "Perplexity", siPerplexity, {
+    fg: "#22D3EE",
+    manageUrl: "https://www.perplexity.ai/",
   }),
-  fromSimpleIcon("crunchyroll", "Crunchyroll", siCrunchyroll, {
-    manageUrl: "https://www.crunchyroll.com/acct/membership",
+  fromSimpleIcon("cursor", "Cursor", siCursor, {
+    fg: "#FFFFFF",
+    manageUrl: "https://www.cursor.com/",
   }),
-  fromSimpleIcon("figma", "Figma", siFigma, {
-    bg: "#1E1E1E",
-    manageUrl: "https://www.figma.com/@me/settings",
-  }),
-  fromSimpleIcon("notion", "Notion", siNotion, {
-    bg: "#1A2130",
-    manageUrl: "https://www.notion.so/",
-  }),
-  fromSimpleIcon("dropbox", "Dropbox", siDropbox, {
-    manageUrl: "https://www.dropbox.com/account/plan",
-  }),
-  fromSimpleIcon("github", "GitHub", siGithub, {
-    bg: "#24292F",
-    manageUrl: "https://github.com/settings/billing",
-  }),
-  fromSimpleIcon("github-copilot", "GitHub Copilot", siGithubcopilot, {
-    label: "Copilot",
-    bg: "#24292F",
-    manageUrl: "https://github.com/settings/billing",
+
+  // Cloud & Productivity
+  fromSimpleIcon("google-one", "Google One", siGoogle, {
+    label: "Google One",
+    fg: "#4285F4",
+    manageUrl: "https://one.google.com/settings",
   }),
   fromSimpleIcon("google-drive", "Google Drive", siGoogledrive, {
     label: "Drive",
-    bg: "#34A853",
+    fg: "#34A853",
     manageUrl: "https://one.google.com/settings",
   }),
   fromSimpleIcon("google-play", "Google Play", siGoogleplay, {
     label: "Play Pass",
-    bg: "#01875F",
+    fg: "#34D399",
     manageUrl: "https://play.google.com/store/account/subscriptions",
   }),
-  fromSimpleIcon("google-cloud", "Google Cloud", siGooglecloud, { label: "Cloud", bg: "#4285F4" }),
-  fromSimpleIcon("duolingo", "Duolingo", siDuolingo, {
-    manageUrl: "https://www.duolingo.com/",
+  fromSimpleIcon("google-cloud", "Google Cloud", siGooglecloud, {
+    label: "Cloud",
+    fg: "#60A5FA",
   }),
+  fromSimpleIcon("icloud", "iCloud+", siIcloud, {
+    fg: "#3B82F6",
+    manageUrl: "https://apps.apple.com/account/subscriptions",
+  }),
+  {
+    id: "onedrive",
+    name: "Microsoft OneDrive",
+    label: "OneDrive",
+    bg: DARK_ICON_TILE,
+    fg: "#0078D4",
+    chartColor: "#0078D4",
+    svgPath: ONEDRIVE_CLOUD_PATH,
+    manageUrl: "https://account.microsoft.com/services",
+  },
+  {
+    id: "microsoft-365",
+    name: "Microsoft 365",
+    label: "M365",
+    bg: DARK_ICON_TILE,
+    fg: "#38BDF8",
+    chartColor: "#38BDF8",
+    svgPath: MICROSOFT_GRID_PATH,
+    manageUrl: "https://account.microsoft.com/services",
+  },
+  fromSimpleIcon("dropbox", "Dropbox", siDropbox, {
+    fg: "#3B82F6",
+    manageUrl: "https://www.dropbox.com/account/plan",
+  }),
+  fromSimpleIcon("notion", "Notion", siNotion, {
+    fg: "#FFFFFF",
+    manageUrl: "https://www.notion.so/",
+  }),
+  fromSimpleIcon("figma", "Figma", siFigma, {
+    fg: "#F24E1E",
+    manageUrl: "https://www.figma.com/@me/settings",
+  }),
+  fromSimpleIcon("framer", "Framer", siFramer, {
+    fg: "#3B82F6",
+    manageUrl: "https://www.framer.com/",
+  }),
+  fromSimpleIcon("webflow", "Webflow", siWebflow, {
+    fg: "#4353FF",
+    manageUrl: "https://webflow.com/",
+  }),
+  fromSimpleIcon("airtable", "Airtable", siAirtable, {
+    fg: "#18BFFF",
+    manageUrl: "https://airtable.com/",
+  }),
+  fromSimpleIcon("miro", "Miro", siMiro, {
+    fg: "#FFD02F",
+  }),
+  fromSimpleIcon("raycast", "Raycast", siRaycast, {
+    fg: "#FF6363",
+    manageUrl: "https://www.raycast.com/",
+  }),
+  fromSimpleIcon("evernote", "Evernote", siEvernote, {
+    fg: "#00A82D",
+  }),
+  fromSimpleIcon("todoist", "Todoist", siTodoist, {
+    fg: "#E44332",
+    manageUrl: "https://todoist.com/",
+  }),
+  fromSimpleIcon("trello", "Trello", siTrello, {
+    fg: "#2684FF",
+  }),
+  fromSimpleIcon("obsidian", "Obsidian", siObsidian, {
+    fg: "#A855F7",
+  }),
+  fromSimpleIcon("linear", "Linear", siLinear, {
+    fg: "#818CF8",
+  }),
+  fromSimpleIcon("grammarly", "Grammarly", siGrammarly, {
+    fg: "#15C39A",
+    manageUrl: "https://account.grammarly.com/subscription",
+  }),
+
+  // Developer & Hosting
+  fromSimpleIcon("github", "GitHub", siGithub, {
+    fg: "#FFFFFF",
+    manageUrl: "https://github.com/settings/billing",
+  }),
+  fromSimpleIcon("github-copilot", "GitHub Copilot", siGithubcopilot, {
+    label: "Copilot",
+    fg: "#FFFFFF",
+    manageUrl: "https://github.com/settings/billing",
+  }),
+  fromSimpleIcon("gitlab", "GitLab", siGitlab, {
+    fg: "#FC6D26",
+    manageUrl: "https://gitlab.com/",
+  }),
+  fromSimpleIcon("vercel", "Vercel", siVercel, {
+    fg: "#FFFFFF",
+    manageUrl: "https://vercel.com/dashboard",
+  }),
+  fromSimpleIcon("supabase", "Supabase", siSupabase, {
+    fg: "#3FCF8E",
+    manageUrl: "https://supabase.com/dashboard",
+  }),
+  fromSimpleIcon("cloudflare", "Cloudflare", siCloudflare, {
+    fg: "#F38020",
+  }),
+  fromSimpleIcon("digitalocean", "DigitalOcean", siDigitalocean, {
+    label: "DigitalOcean",
+    fg: "#0080FF",
+    manageUrl: "https://cloud.digitalocean.com/",
+  }),
+  fromSimpleIcon("jetbrains", "JetBrains", siJetbrains, {
+    fg: "#FE315D",
+    manageUrl: "https://account.jetbrains.com/",
+  }),
+  fromSimpleIcon("shopify", "Shopify", siShopify, {
+    fg: "#95BF47",
+    manageUrl: "https://admin.shopify.com/",
+  }),
+  fromSimpleIcon("stripe", "Stripe", siStripe, {
+    fg: "#7A73FF",
+    manageUrl: "https://dashboard.stripe.com/",
+  }),
+
+  // Streaming, Reading & Audio
+  fromSimpleIcon("max", "Max", siHbomax, {
+    fg: "#60A5FA",
+    manageUrl: "https://www.hbomax.com/subscription",
+  }),
+  fromSimpleIcon("paramount", "Paramount+", siParamountplus, {
+    fg: "#0064FF",
+    manageUrl: "https://www.paramountplus.com/account",
+  }),
+  fromSimpleIcon("crunchyroll", "Crunchyroll", siCrunchyroll, {
+    fg: "#FF5E00",
+    manageUrl: "https://www.crunchyroll.com/acct/membership",
+  }),
+  fromSimpleIcon("soundcloud", "SoundCloud", siSoundcloud, {
+    fg: "#FF5500",
+    manageUrl: "https://soundcloud.com/you/subscriptions",
+  }),
+  fromSimpleIcon("tidal", "TIDAL", siTidal, {
+    fg: "#FFFFFF",
+    manageUrl: "https://account.tidal.com/",
+  }),
+  fromSimpleIcon("deezer", "Deezer", siDeezer, {
+    fg: "#A238FF",
+    manageUrl: "https://www.deezer.com/",
+  }),
+  fromSimpleIcon("audible", "Audible", siAudible, {
+    fg: "#F8991C",
+    manageUrl: "https://www.audible.com/",
+  }),
+  fromSimpleIcon("substack", "Substack", siSubstack, {
+    fg: "#FF6719",
+    manageUrl: "https://substack.com/",
+  }),
+  fromSimpleIcon("medium", "Medium", siMedium, {
+    fg: "#FFFFFF",
+    manageUrl: "https://medium.com/",
+  }),
+  fromSimpleIcon("patreon", "Patreon", siPatreon, {
+    fg: "#FFFFFF",
+    manageUrl: "https://www.patreon.com/memberships",
+  }),
+
+  // Gaming & Social
   fromSimpleIcon("playstation", "PlayStation Plus", siPlaystation, {
     label: "PS Plus",
-    bg: "#003087",
+    fg: "#3B82F6",
     manageUrl: "https://store.playstation.com/",
   }),
   fromSimpleIcon("steam", "Steam", siSteam, {
-    bg: "#171A21",
+    fg: "#66C0F4",
     manageUrl: "https://store.steampowered.com/account/subscriptions",
   }),
   fromSimpleIcon("discord", "Discord Nitro", siDiscord, {
     label: "Discord",
+    fg: "#5865F2",
     manageUrl: "https://discord.com/channels/@me",
   }),
   fromSimpleIcon("twitch", "Twitch", siTwitch, {
+    fg: "#9146FF",
     manageUrl: "https://www.twitch.tv/subscriptions",
   }),
-  fromSimpleIcon("patreon", "Patreon", siPatreon, {
-    bg: "#141414",
-    manageUrl: "https://www.patreon.com/memberships",
+  fromSimpleIcon("telegram", "Telegram", siTelegram, {
+    fg: "#26A5E4",
   }),
-  fromSimpleIcon("soundcloud", "SoundCloud", siSoundcloud, {
-    manageUrl: "https://soundcloud.com/you/subscriptions",
+  fromSimpleIcon("whatsapp", "WhatsApp", siWhatsapp, {
+    fg: "#25D366",
   }),
-  fromSimpleIcon("tidal", "TIDAL", siTidal, {
-    bg: "#111111",
-    manageUrl: "https://account.tidal.com/",
+  fromSimpleIcon("instagram", "Instagram", siInstagram, {
+    fg: "#FF0069",
+    manageUrl: "https://www.instagram.com/",
   }),
-  fromSimpleIcon("deezer", "Deezer", siDeezer, {
-    bg: "#A238FF",
-    manageUrl: "https://www.deezer.com/",
+  fromSimpleIcon("tiktok", "TikTok", siTiktok, {
+    fg: "#FFFFFF",
   }),
-  fromSimpleIcon("grammarly", "Grammarly", siGrammarly, {
-    manageUrl: "https://account.grammarly.com/subscription",
+  fromSimpleIcon("meta", "Meta", siMeta, {
+    fg: "#0082FB",
   }),
+  fromSimpleIcon("x", "X Premium", siX, {
+    label: "X",
+    fg: "#FFFFFF",
+  }),
+
+  // Security, Wellness & Everyday
   fromSimpleIcon("1password", "1Password", si1password, {
+    fg: "#3B82F6",
     manageUrl: "https://my.1password.com/",
   }),
   fromSimpleIcon("bitwarden", "Bitwarden", siBitwarden, {
+    fg: "#3B82F6",
     manageUrl: "https://vault.bitwarden.com/",
   }),
   fromSimpleIcon("nordvpn", "NordVPN", siNordvpn, {
+    fg: "#4687FF",
     manageUrl: "https://my.nordaccount.com/",
   }),
   fromSimpleIcon("expressvpn", "ExpressVPN", siExpressvpn, {
+    fg: "#DA3940",
     manageUrl: "https://www.expressvpn.com/subscriptions",
   }),
   fromSimpleIcon("surfshark", "Surfshark", siSurfshark, {
+    fg: "#1EBFBF",
     manageUrl: "https://my.surfshark.com/",
   }),
   fromSimpleIcon("proton", "Proton", siProton, {
+    fg: "#8B5CF6",
     manageUrl: "https://account.proton.me/",
   }),
-  fromSimpleIcon("grab", "GrabUnlimited", siGrab, { label: "Grab" }),
+  fromSimpleIcon("duolingo", "Duolingo", siDuolingo, {
+    fg: "#58CC02",
+    manageUrl: "https://www.duolingo.com/",
+  }),
+  fromSimpleIcon("grab", "GrabUnlimited", siGrab, {
+    label: "Grab",
+    fg: "#00B14F",
+  }),
   fromSimpleIcon("zoom", "Zoom", siZoom, {
+    fg: "#2D8CFF",
     manageUrl: "https://zoom.us/billing",
   }),
   fromSimpleIcon("strava", "Strava", siStrava, {
+    fg: "#FC4C02",
     manageUrl: "https://www.strava.com/settings/billing",
   }),
   fromSimpleIcon("headspace", "Headspace", siHeadspace, {
+    fg: "#F47D31",
     manageUrl: "https://www.headspace.com/subscription/manage",
   }),
-  fromSimpleIcon("evernote", "Evernote", siEvernote),
-  fromSimpleIcon("todoist", "Todoist", siTodoist, {
-    manageUrl: "https://todoist.com/",
-  }),
-  fromSimpleIcon("trello", "Trello", siTrello),
-  fromSimpleIcon("obsidian", "Obsidian", siObsidian),
-  fromSimpleIcon("linear", "Linear", siLinear),
-  fromSimpleIcon("cloudflare", "Cloudflare", siCloudflare),
-  fromSimpleIcon("telegram", "Telegram", siTelegram),
-  fromSimpleIcon("whatsapp", "WhatsApp", siWhatsapp),
-  fromSimpleIcon("tiktok", "TikTok", siTiktok, { bg: "#111111" }),
-  fromSimpleIcon("meta", "Meta", siMeta),
-  fromSimpleIcon("x", "X Premium", siX, { label: "X", bg: "#111111" }),
 ] as const;
 
 export const PRESET_PREFIX = "preset:";
@@ -277,10 +510,14 @@ function colorDistance(a: string, b: string): number {
   return Math.sqrt((r1 - r2) ** 2 + (g1 - g2) ** 2 + (b1 - b2) ** 2);
 }
 
-/** Returns a crisp display color for a plan's share bar segment. */
+/** Returns a crisp display color for a plan's chart segment using its brand mark color. */
 export function getPlanColor(name: string, logoData?: string | null): string {
   const preset = getPresetByLogoData(logoData);
-  if (preset) return preset.bg;
+  if (preset) {
+    const color = preset.chartColor ?? preset.fg;
+    // Keep pure white monochrome marks vivid inside spending charts.
+    if (color.toUpperCase() !== "#FFFFFF") return color;
+  }
 
   let hash = 0;
   for (let i = 0; i < name.length; i += 1) {

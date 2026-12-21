@@ -138,7 +138,7 @@ export function LogoPickerModal({
                         }`}
                       >
                         <div
-                          className="flex h-12 w-12 items-center justify-center rounded-2xl shadow-sm"
+                          className="flex h-12 w-12 items-center justify-center rounded-2xl border border-white/10 shadow-sm"
                           style={{ backgroundColor: preset.bg, color: preset.fg }}
                         >
                           <svg

@@ -48,7 +48,7 @@ export function ServiceAvatar({
   if (preset) {
     return (
       <div
-        className={`${dims} flex shrink-0 items-center justify-center shadow-sm`}
+        className={`${dims} flex shrink-0 items-center justify-center border border-white/10 shadow-sm`}
         style={{ backgroundColor: preset.bg, color: preset.fg }}
         aria-label={`${preset.name} logo`}
       >

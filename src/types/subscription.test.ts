@@ -142,12 +142,23 @@ describe("date, reminder, and URL helpers", () => {
     ).toBe("2027-02-10");
   });
 
-  it("validates every preset official manageUrl as safe https://", () => {
+  it("validates every preset official manageUrl as safe https:// and uses dark icon tiles", () => {
     const presetsWithUrl = SERVICE_LOGO_PRESETS.filter((p) => p.manageUrl);
-    expect(presetsWithUrl.length).toBeGreaterThanOrEqual(30);
+    expect(presetsWithUrl.length).toBeGreaterThanOrEqual(50);
     for (const preset of presetsWithUrl) {
       expect(validateHttpsUrl(preset.manageUrl ?? "")).toBeNull();
     }
+    for (const preset of SERVICE_LOGO_PRESETS) {
+      expect(preset.bg).toBe("#121212");
+      expect(preset.fg).toMatch(/^#[0-9A-Fa-f]{6}$/);
+    }
+    const ids = new Set(SERVICE_LOGO_PRESETS.map((p) => p.id));
+    expect(ids.has("chatgpt")).toBe(true);
+    expect(ids.has("gemini")).toBe(true);
+    expect(ids.has("onedrive")).toBe(true);
+    expect(ids.has("microsoft-365")).toBe(true);
+    expect(ids.has("perplexity")).toBe(true);
+    expect(ids.has("cursor")).toBe(true);
   });
 
   it("formats time-left labels deterministically", () => {

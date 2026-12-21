@@ -132,6 +132,8 @@ jobs:
           chmod 600 "$PROPERTIES_PATH"
 
       - name: Build signed release APK
+        env:
+          VITE_GOOGLE_CLIENT_ID: ${{ secrets.VITE_GOOGLE_CLIENT_ID }}
         run: npm run tauri android build -- --apk --ci
 
       - name: Remove temporary signing credentials

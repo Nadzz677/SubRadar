@@ -1,7 +1,7 @@
 import { fireEvent, render, screen, waitFor } from "@testing-library/react";
 import { describe, expect, it, vi } from "vitest";
 import { Alerts } from "./Alerts";
-import type { AlertHistoryEntry, Plan } from "../types/subscription";
+import { DEFAULT_SETTINGS, type AlertHistoryEntry, type Plan } from "../types/subscription";
 
 function makePlan(id: string, name: string, nextChargeDate: string, offset = 7): Plan {
   return {
@@ -92,5 +92,23 @@ describe("Alerts screen", () => {
     await waitFor(() => {
       expect(onClearHistory).toHaveBeenCalledTimes(1);
     });
+  });
+
+  it("shows paused state when global reminders are turned off in Settings", () => {
+    const plans: Plan[] = [makePlan("p-soon", "Google AI Pro", "2026-12-21", 7)];
+    render(
+      <Alerts
+        plans={plans}
+        alertHistory={[]}
+        settings={{ ...DEFAULT_SETTINGS, remindersEnabled: false }}
+        onSelectPlan={vi.fn()}
+        onDismissAlert={vi.fn().mockResolvedValue(undefined)}
+        onClearHistory={vi.fn().mockResolvedValue(undefined)}
+        now={now}
+      />
+    );
+
+    expect(screen.getByText("Reminders are paused")).toBeInTheDocument();
+    expect(screen.queryByText("Google AI Pro")).not.toBeInTheDocument();
   });
 });

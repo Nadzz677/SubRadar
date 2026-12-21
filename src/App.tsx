@@ -28,9 +28,11 @@ import {
   uploadBackupToGoogleDrive,
   type GoogleAuthStatus,
 } from "./lib/googleDrive";
+import { consumeModalBack } from "./lib/backStack";
 import { syncSystemBars, triggerHaptic } from "./lib/native";
 import {
   cancelReminderForPlan,
+  checkNotificationPermissionGranted,
   ensureNotificationPermission,
   ensureReminderChannel,
   rescheduleAllReminders,
@@ -123,6 +125,7 @@ export function App() {
   const [googleStatus, setGoogleStatus] = useState<GoogleAuthStatus>(() =>
     readGoogleAuthStatus()
   );
+  const [notifPermGranted, setNotifPermGranted] = useState(true);
   const [toast, setToast] = useState<string | null>(null);
   const lastThemeRef = useRef(settings.theme);
 
@@ -177,10 +180,13 @@ export function App() {
     };
   }, [settings.theme]);
 
-  // Intercept Android Back button for in-app navigation and exit confirmation.
+  // Intercept Android Back button: close open modals first, then navigate, then exit confirm.
   useEffect(() => {
     if (route === "welcome") return;
     const handleBack = () => {
+      if (consumeModalBack()) {
+        return;
+      }
       if (showExitConfirm) {
         setShowExitConfirm(false);
         return;
@@ -224,6 +230,7 @@ export function App() {
         setRoute("welcome");
       }
       await ensureReminderChannel();
+      setNotifPermGranted(await checkNotificationPermissionGranted());
     } catch (err) {
       showToast(err instanceof Error ? err.message : "Could not load your saved plans.");
     }
@@ -415,12 +422,60 @@ export function App() {
 
   const handleUpdateSettings = async (next: AppSettings) => {
     triggerHaptic();
+    const turnedOnReminders =
+      (!settings.remindersEnabled && next.remindersEnabled) ||
+      (!settings.watchEndingTrials && next.watchEndingTrials);
     setSettings(next);
     if (isTauriRuntime()) {
+      if (turnedOnReminders) {
+        await ensureReminderChannel();
+        const granted = await ensureNotificationPermission();
+        setNotifPermGranted(granted);
+      } else if (next.remindersEnabled) {
+        setNotifPermGranted(await checkNotificationPermissionGranted());
+      }
       const saved = await invokeUpdateSettings(next);
       setSettings(saved);
       await rescheduleAllReminders(plans, saved);
     }
+  };
+
+  const handleRequestNotificationPermission = async (): Promise<boolean> => {
+    await ensureReminderChannel();
+    const granted = await ensureNotificationPermission();
+    setNotifPermGranted(granted);
+    if (granted) {
+      await rescheduleAllReminders(plans, settings);
+      showToast("Reminders enabled.");
+    }
+    return granted;
+  };
+
+  const handleRolloverPastPlans = async (pastPlans: Plan[]) => {
+    for (const plan of pastPlans) {
+      if (isTauriRuntime()) {
+        const updated = await invokeAdvancePlanCycle(plan.id);
+        await scheduleReminderForPlan(updated, settings);
+      } else {
+        const stepped = advanceDateByCycle(plan.nextChargeDate, plan.billingCycle);
+        const nextDate = advanceDateToUpcoming(stepped, plan.billingCycle);
+        setPlans((prev) =>
+          prev.map((p) =>
+            p.id === plan.id ? { ...p, nextChargeDate: nextDate, updatedAt: new Date().toISOString() } : p
+          )
+        );
+      }
+    }
+    if (isTauriRuntime()) {
+      const [nextPlans, nextAlerts] = await Promise.all([getPlans(), getAlertHistory()]);
+      setPlans(nextPlans);
+      setAlertHistory(nextAlerts);
+    }
+    showToast(
+      pastPlans.length === 1
+        ? "Renewal date updated."
+        : `${pastPlans.length} renewal dates updated.`
+    );
   };
 
   const handleDismissAlert = async (alertId: string) => {
@@ -517,19 +572,22 @@ export function App() {
   };
 
   const selectedPlan = plans.find((p) => p.id === selectedPlanId) ?? null;
-  const pendingAlertCount = plans.filter((plan) => {
-    if (plan.status === "canceled" || !plan.reminderEnabled) return false;
-    const daysUntilCharge = daysUntilDate(plan.nextChargeDate);
-    if (daysUntilCharge < 0) return false;
-    const scheduled = alertHistory.find(
-      (entry) => entry.planId === plan.id && entry.status === "scheduled"
-    );
-    const latest = alertHistory.find((entry) => entry.planId === plan.id);
-    if (!scheduled && latest?.status === "dismissed") return false;
-    const alertDate = addDaysToIsoDate(plan.nextChargeDate, -plan.reminderOffsetDays);
-    const daysUntilAlert = daysUntilDate(alertDate);
-    return daysUntilCharge <= 2 || daysUntilAlert <= 3;
-  }).length;
+  const pendingAlertCount = !settings.remindersEnabled
+    ? 0
+    : plans.filter((plan) => {
+        if (plan.status === "canceled" || !plan.reminderEnabled) return false;
+        if (plan.status === "trial" && !settings.watchEndingTrials) return false;
+        const daysUntilCharge = daysUntilDate(plan.nextChargeDate);
+        if (daysUntilCharge < 0) return false;
+        const scheduled = alertHistory.find(
+          (entry) => entry.planId === plan.id && entry.status === "scheduled"
+        );
+        const latest = alertHistory.find((entry) => entry.planId === plan.id);
+        if (!scheduled && latest?.status === "dismissed") return false;
+        const alertDate = addDaysToIsoDate(plan.nextChargeDate, -plan.reminderOffsetDays);
+        const daysUntilAlert = daysUntilDate(alertDate);
+        return daysUntilCharge <= 2 || daysUntilAlert <= 3;
+      }).length;
 
   if (route === "welcome") {
     return (
@@ -563,6 +621,9 @@ export function App() {
             onSelectPlan={handleSelectPlan}
             onCancelPlan={(plan) => void handleMarkCanceled(plan)}
             onAddPlan={() => handleNavigate("add")}
+            onViewAllPlans={() => handleNavigate("plans")}
+            onOpenSettings={() => handleNavigate("settings")}
+            onRolloverPastPlans={handleRolloverPastPlans}
           />
         )}
         {route === "plans" && (
@@ -603,6 +664,7 @@ export function App() {
           <Alerts
             plans={plans}
             alertHistory={alertHistory}
+            settings={settings}
             onSelectPlan={handleSelectPlan}
             onDismissAlert={handleDismissAlert}
             onClearHistory={handleClearAlertHistory}
@@ -615,6 +677,8 @@ export function App() {
             onReplayTour={() => setRoute("welcome")}
             onExportBackup={handleExportBackup}
             onImportBackup={handleImportBackup}
+            notificationPermissionGranted={notifPermGranted}
+            onRequestNotificationPermission={handleRequestNotificationPermission}
             googleStatus={googleStatus}
             onGoogleSignIn={handleGoogleSignIn}
             onGoogleSyncNow={handleGoogleSyncNow}

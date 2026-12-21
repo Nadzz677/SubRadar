@@ -181,4 +181,28 @@ describe("AddPlan screen", () => {
       "https://custom.example/manage"
     );
   });
+
+  it("filters LogoPickerModal by category chips and clears search inline", () => {
+    render(
+      <AddPlan
+        settings={DEFAULT_SETTINGS}
+        onSave={vi.fn()}
+        onParseEmail={vi.fn()}
+      />
+    );
+
+    fireEvent.click(screen.getByRole("button", { name: "Choose logo photo" }));
+    fireEvent.click(screen.getByRole("button", { name: "AI" }));
+    expect(screen.getByRole("button", { name: /ChatGPT/i })).toBeInTheDocument();
+    expect(screen.getByRole("button", { name: /Gemini/i })).toBeInTheDocument();
+    expect(screen.queryByRole("button", { name: /Spotify/i })).not.toBeInTheDocument();
+
+    const search = screen.getByPlaceholderText("Search services...");
+    fireEvent.change(search, { target: { value: "Gem" } });
+    expect(screen.getByRole("button", { name: /Gemini/i })).toBeInTheDocument();
+    expect(screen.queryByRole("button", { name: /ChatGPT/i })).not.toBeInTheDocument();
+
+    fireEvent.click(screen.getByRole("button", { name: "Clear search" }));
+    expect(screen.getByRole("button", { name: /ChatGPT/i })).toBeInTheDocument();
+  });
 });

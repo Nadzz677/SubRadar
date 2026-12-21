@@ -21,7 +21,7 @@ import {
   type GoogleAuthStatus,
 } from "../lib/googleDrive";
 import { openSafeHttpsUrl } from "../lib/links";
-import { triggerHaptic } from "../lib/native";
+import { saveBackupFile, triggerHaptic } from "../lib/native";
 import type { AppSettings, BackupPayload } from "../types/subscription";
 
 const GITHUB_URL = "https://github.com/Nadzz677";
@@ -34,6 +34,8 @@ interface SettingsProps {
   onReplayTour: () => void;
   onExportBackup: () => Promise<BackupPayload>;
   onImportBackup: (payload: BackupPayload) => Promise<void>;
+  notificationPermissionGranted?: boolean;
+  onRequestNotificationPermission?: () => Promise<boolean>;
   googleStatus?: GoogleAuthStatus;
   onGoogleSignIn?: () => Promise<void>;
   onGoogleSyncNow?: () => Promise<void>;
@@ -47,6 +49,8 @@ export function Settings({
   onReplayTour,
   onExportBackup,
   onImportBackup,
+  notificationPermissionGranted = true,
+  onRequestNotificationPermission,
   googleStatus = EMPTY_GOOGLE_STATUS,
   onGoogleSignIn,
   onGoogleSyncNow,
@@ -91,21 +95,17 @@ export function Settings({
   };
 
   const handleBackup = async () => {
+    triggerHaptic();
     setErrorMessage(null);
     setStatusMessage(null);
     try {
       const payload = await onExportBackup();
       const json = JSON.stringify(payload, null, 2);
-      const blob = new Blob([json], { type: "application/json" });
-      const url = URL.createObjectURL(blob);
-      const link = document.createElement("a");
-      link.href = url;
-      link.download = `subradar-backup-${new Date().toISOString().slice(0, 10)}.json`;
-      document.body.appendChild(link);
-      link.click();
-      link.remove();
-      URL.revokeObjectURL(url);
-      setStatusMessage("Backup file saved.");
+      const fileName = `subradar-backup-${new Date().toISOString().slice(0, 10)}.json`;
+      const outcome = await saveBackupFile(fileName, json);
+      if (outcome === "saved") {
+        setStatusMessage("Backup file saved.");
+      }
     } catch (err) {
       setErrorMessage(err instanceof Error ? err.message : "Could not create backup.");
     }
@@ -184,6 +184,24 @@ export function Settings({
               label="Watch for ending trials"
             />
           </div>
+
+          {settings.remindersEnabled && !notificationPermissionGranted && onRequestNotificationPermission && (
+            <div className="flex items-center justify-between gap-3 bg-[var(--color-trial-soft)]/50 px-4 py-3">
+              <p className="text-xs leading-snug text-[var(--color-trial-text)]">
+                Phone notifications are blocked for SubRadar.
+              </p>
+              <button
+                type="button"
+                onClick={() => {
+                  triggerHaptic();
+                  void onRequestNotificationPermission();
+                }}
+                className="min-h-[34px] shrink-0 rounded-full bg-[var(--color-trial)] px-3 text-xs font-semibold text-white active:scale-95"
+              >
+                Turn on
+              </button>
+            </div>
+          )}
         </div>
       </div>
 

@@ -53,7 +53,7 @@ export function ServiceAvatar({
         aria-label={`${preset.name} logo`}
       >
         <svg viewBox="0 0 24 24" width={iconSize} height={iconSize} fill="currentColor" aria-hidden="true">
-          <path d={preset.svgPath} />
+          <path d={preset.svgPath} fillRule={preset.fillRule} clipRule={preset.fillRule} />
         </svg>
       </div>
     );

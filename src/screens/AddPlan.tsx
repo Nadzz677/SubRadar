@@ -62,7 +62,7 @@ export function AddPlan({
   const [tab, setTab] = useState<AddTab>("manual");
   const [name, setName] = useState(editingPlan?.name ?? "");
   const [priceInput, setPriceInput] = useState(
-    editingPlan ? centsToInputValue(editingPlan.priceCents) : ""
+    editingPlan ? centsToInputValue(editingPlan.priceCents, editingPlan.currency) : ""
   );
   const [currency, setCurrency] = useState<Currency>(
     editingPlan?.currency ?? settings.currency
@@ -154,7 +154,9 @@ export function AddPlan({
       const draft = await onParseEmail(emailText);
       setDraftPreview(draft);
       if (draft.name) setName(draft.name);
-      if (draft.priceCents !== null) setPriceInput(centsToInputValue(draft.priceCents));
+      if (draft.priceCents !== null) {
+        setPriceInput(centsToInputValue(draft.priceCents, draft.currency ?? currency));
+      }
       if (draft.currency) setCurrency(draft.currency);
       if (draft.billingCycle) setBillingCycle(draft.billingCycle);
       if (draft.nextChargeDate) setNextChargeDate(draft.nextChargeDate);
@@ -387,7 +389,7 @@ export function AddPlan({
                 onBlur={() => {
                   const cents = parsePriceInputToCents(priceInput);
                   if (cents !== null) {
-                    setPriceInput(centsToInputValue(cents));
+                    setPriceInput(centsToInputValue(cents, currency));
                   }
                 }}
                 placeholder="10.99"

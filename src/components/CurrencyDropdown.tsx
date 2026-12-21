@@ -1,6 +1,8 @@
 import { useEffect, useMemo, useState } from "react";
 import { createPortal } from "react-dom";
 import { Check, ChevronDown, Search, X } from "lucide-react";
+import { useModalBackHandler } from "../lib/backStack";
+import { triggerHaptic } from "../lib/native";
 import { CURRENCIES, getCurrencyMeta, type Currency } from "../types/subscription";
 
 interface CurrencyDropdownProps {
@@ -19,6 +21,8 @@ export function CurrencyDropdown({
   const [open, setOpen] = useState(false);
   const [query, setQuery] = useState("");
   const current = getCurrencyMeta(value);
+
+  useModalBackHandler(open, () => setOpen(false));
 
   useEffect(() => {
     if (!open) return;
@@ -49,10 +53,11 @@ export function CurrencyDropdown({
         aria-haspopup="listbox"
         aria-expanded={open}
         onClick={() => {
+          triggerHaptic();
           setQuery("");
           setOpen(true);
         }}
-        className={`flex items-center justify-between gap-2 text-sm font-semibold text-[var(--color-text)] transition-colors ${
+        className={`flex items-center justify-between gap-2 text-sm font-semibold text-[var(--color-text)] transition-transform active:scale-[0.98] ${
           fullWidth
             ? "min-h-[48px] w-full rounded-[var(--radius-control)] border border-[var(--color-border)] bg-[var(--color-surface)] px-3.5"
             : "min-h-[40px] rounded-xl bg-[var(--color-surface-muted)] px-3"
@@ -103,6 +108,16 @@ export function CurrencyDropdown({
                   placeholder="Search currency..."
                   className="w-full bg-transparent text-sm text-[var(--color-text)] placeholder:text-[var(--color-text-secondary)] focus:outline-none"
                 />
+                {query && (
+                  <button
+                    type="button"
+                    aria-label="Clear search"
+                    onClick={() => setQuery("")}
+                    className="flex h-7 w-7 shrink-0 items-center justify-center rounded-full bg-[var(--color-border)]/70 text-[var(--color-text-secondary)]"
+                  >
+                    <X size={13} />
+                  </button>
+                )}
               </label>
 
               <div
@@ -121,10 +136,11 @@ export function CurrencyDropdown({
                           role="option"
                           aria-selected={selected}
                           onClick={() => {
+                            triggerHaptic();
                             onChange(item.code);
                             setOpen(false);
                           }}
-                          className={`flex min-h-[54px] w-full items-center gap-3 px-3.5 text-left transition-colors ${
+                          className={`flex min-h-[54px] w-full items-center gap-3 px-3.5 text-left transition-all active:scale-[0.99] ${
                             selected
                               ? "bg-[var(--color-accent-soft)] text-[var(--color-text)]"
                               : "hover:bg-[var(--color-surface-muted)]/60"

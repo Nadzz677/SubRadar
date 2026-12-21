@@ -497,9 +497,13 @@ export function reminderOffsetLabel(offsetDays: number): string {
   return `${safe} days before`;
 }
 
-export function centsToInputValue(priceCents: number): string {
+export function centsToInputValue(priceCents: number, currency?: Currency): string {
   const safe = Math.max(0, Math.trunc(priceCents));
   const whole = Math.floor(safe / 100);
-  const frac = String(safe % 100).padStart(2, "0");
+  const rem = safe % 100;
+  if (currency && getCurrencyMeta(currency).zeroDecimal && rem === 0) {
+    return `${whole}`;
+  }
+  const frac = String(rem).padStart(2, "0");
   return `${whole}.${frac}`;
 }

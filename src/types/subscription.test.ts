@@ -11,6 +11,7 @@ import {
   advanceDateToUpcoming,
   calculateSpendingShares,
   calculateSpendingTotals,
+  centsToInputValue,
   daysUntilDate,
   formatCents,
   formatRelativeDue,
@@ -97,6 +98,11 @@ describe("integer-cent money math", () => {
     expect(formatCents(1890, "SGD")).toBe("S$18.90");
     expect(formatCents(150000, "JPY")).toBe("¥1,500");
     expect(formatCents(150050, "JPY")).toBe("¥1,500.50");
+    expect(centsToInputValue(150000, "JPY")).toBe("1500");
+    expect(centsToInputValue(150050, "JPY")).toBe("1500.50");
+    expect(centsToInputValue(150000, "USD")).toBe("1500.00");
+    expect(centsToInputValue(5000000, "IDR")).toBe("50000");
+    expect(centsToInputValue(120000, "KRW")).toBe("1200");
   });
 
   it("parses valid price inputs and rejects invalid strings", () => {

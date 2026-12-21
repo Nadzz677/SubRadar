@@ -141,4 +141,16 @@ describe("SubRadar screens & user flows", () => {
     fireEvent.click(screen.getByRole("button", { name: "Stay" }));
     expect(screen.queryByRole("dialog", { name: "Leave SubRadar?" })).not.toBeInTheDocument();
   });
+
+  it("closes open bottom sheet on Android back instead of navigating away", () => {
+    render(<App />);
+    fireEvent.click(screen.getByRole("button", { name: "Settings" }));
+    fireEvent.click(screen.getByRole("button", { name: "Theme" }));
+    expect(screen.getByRole("dialog", { name: "Choose a Theme" })).toBeInTheDocument();
+
+    fireEvent(window, new CustomEvent("subradar-back"));
+    expect(screen.queryByRole("dialog", { name: "Choose a Theme" })).not.toBeInTheDocument();
+    // Still on Settings — did NOT jump back to Home
+    expect(screen.getByRole("heading", { name: "Settings" })).toBeInTheDocument();
+  });
 });

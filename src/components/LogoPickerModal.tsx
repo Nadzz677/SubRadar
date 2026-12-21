@@ -7,8 +7,104 @@ import {
   toPresetLogoData,
   type ServiceLogoPreset,
 } from "../data/servicePresets";
+import { useModalBackHandler } from "../lib/backStack";
+import { triggerHaptic } from "../lib/native";
 
 type PickerTab = "popular" | "gallery";
+type IconCategory = "all" | "ai" | "media" | "cloud" | "dev" | "social";
+
+const CATEGORY_CHIPS: readonly { key: IconCategory; label: string }[] = [
+  { key: "all", label: "All" },
+  { key: "ai", label: "AI" },
+  { key: "media", label: "Media" },
+  { key: "cloud", label: "Cloud" },
+  { key: "dev", label: "Dev" },
+  { key: "social", label: "Social" },
+];
+
+const CATEGORY_BY_ID: Record<string, Exclude<IconCategory, "all">> = {
+  // AI
+  chatgpt: "ai",
+  gemini: "ai",
+  claude: "ai",
+  anthropic: "ai",
+  perplexity: "ai",
+  cursor: "ai",
+  // Media & Audio
+  spotify: "media",
+  youtube: "media",
+  "youtube-music": "media",
+  netflix: "media",
+  "apple-music": "media",
+  "apple-tv": "media",
+  "apple-arcade": "media",
+  "apple-podcasts": "media",
+  max: "media",
+  paramount: "media",
+  crunchyroll: "media",
+  soundcloud: "media",
+  tidal: "media",
+  deezer: "media",
+  audible: "media",
+  substack: "media",
+  medium: "media",
+  patreon: "media",
+  playstation: "media",
+  steam: "media",
+  twitch: "media",
+  // Cloud & Productivity
+  "google-one": "cloud",
+  "google-drive": "cloud",
+  "google-play": "cloud",
+  "google-cloud": "cloud",
+  icloud: "cloud",
+  onedrive: "cloud",
+  "microsoft-365": "cloud",
+  dropbox: "cloud",
+  notion: "cloud",
+  figma: "cloud",
+  framer: "cloud",
+  webflow: "cloud",
+  airtable: "cloud",
+  miro: "cloud",
+  raycast: "cloud",
+  evernote: "cloud",
+  todoist: "cloud",
+  trello: "cloud",
+  obsidian: "cloud",
+  linear: "cloud",
+  grammarly: "cloud",
+  "1password": "cloud",
+  bitwarden: "cloud",
+  nordvpn: "cloud",
+  expressvpn: "cloud",
+  surfshark: "cloud",
+  proton: "cloud",
+  zoom: "cloud",
+  // Dev & Hosting
+  github: "dev",
+  "github-copilot": "dev",
+  gitlab: "dev",
+  vercel: "dev",
+  supabase: "dev",
+  cloudflare: "dev",
+  digitalocean: "dev",
+  jetbrains: "dev",
+  shopify: "dev",
+  stripe: "dev",
+  // Social & Everyday
+  discord: "social",
+  telegram: "social",
+  whatsapp: "social",
+  instagram: "social",
+  tiktok: "social",
+  meta: "social",
+  x: "social",
+  duolingo: "social",
+  grab: "social",
+  strava: "social",
+  headspace: "social",
+};
 
 interface LogoPickerModalProps {
   open: boolean;
@@ -26,18 +122,23 @@ export function LogoPickerModal({
   onClose,
 }: LogoPickerModalProps) {
   const [tab, setTab] = useState<PickerTab>("popular");
+  const [category, setCategory] = useState<IconCategory>("all");
   const [query, setQuery] = useState("");
+
+  useModalBackHandler(open, onClose);
 
   const filtered = useMemo(() => {
     const q = query.trim().toLowerCase();
-    if (!q) return SERVICE_LOGO_PRESETS;
-    return SERVICE_LOGO_PRESETS.filter(
-      (item) =>
+    return SERVICE_LOGO_PRESETS.filter((item) => {
+      if (category !== "all" && CATEGORY_BY_ID[item.id] !== category) return false;
+      if (!q) return true;
+      return (
         item.name.toLowerCase().includes(q) ||
         item.label.toLowerCase().includes(q) ||
         item.id.toLowerCase().includes(q)
-    );
-  }, [query]);
+      );
+    });
+  }, [category, query]);
 
   if (!open) return null;
 
@@ -52,7 +153,7 @@ export function LogoPickerModal({
       onClick={onClose}
     >
       <div
-        className="modal-card-enter flex max-h-[82vh] w-full max-w-md flex-col rounded-t-[24px] border border-[var(--color-border)] bg-[var(--color-surface)] p-4 shadow-[var(--shadow-nav)]"
+        className="modal-card-enter flex max-h-[84vh] w-full max-w-md flex-col rounded-t-[24px] border border-[var(--color-border)] bg-[var(--color-surface)] p-4 shadow-[var(--shadow-nav)]"
         style={{ paddingBottom: "calc(18px + var(--safe-bottom))" }}
         onClick={(e) => e.stopPropagation()}
       >
@@ -62,9 +163,12 @@ export function LogoPickerModal({
           </h2>
           <button
             type="button"
-            onClick={onClose}
+            onClick={() => {
+              triggerHaptic();
+              onClose();
+            }}
             aria-label="Close logo picker"
-            className="flex h-10 w-10 items-center justify-center rounded-full bg-[var(--color-surface-muted)] text-[var(--color-text-secondary)]"
+            className="flex h-10 w-10 items-center justify-center rounded-full bg-[var(--color-surface-muted)] text-[var(--color-text-secondary)] active:scale-95"
           >
             <X size={18} />
           </button>
@@ -79,8 +183,11 @@ export function LogoPickerModal({
             type="button"
             role="tab"
             aria-selected={tab === "popular"}
-            onClick={() => setTab("popular")}
-            className={`flex min-h-[40px] items-center justify-center gap-1.5 rounded-xl text-xs font-semibold transition-colors ${
+            onClick={() => {
+              triggerHaptic();
+              setTab("popular");
+            }}
+            className={`flex min-h-[40px] items-center justify-center gap-1.5 rounded-xl text-xs font-semibold transition-all active:scale-[0.98] ${
               tab === "popular"
                 ? "bg-[var(--color-surface)] text-[var(--color-text)] shadow-sm"
                 : "text-[var(--color-text-secondary)]"
@@ -93,8 +200,11 @@ export function LogoPickerModal({
             type="button"
             role="tab"
             aria-selected={tab === "gallery"}
-            onClick={() => setTab("gallery")}
-            className={`flex min-h-[40px] items-center justify-center gap-1.5 rounded-xl text-xs font-semibold transition-colors ${
+            onClick={() => {
+              triggerHaptic();
+              setTab("gallery");
+            }}
+            className={`flex min-h-[40px] items-center justify-center gap-1.5 rounded-xl text-xs font-semibold transition-all active:scale-[0.98] ${
               tab === "gallery"
                 ? "bg-[var(--color-surface)] text-[var(--color-text)] shadow-sm"
                 : "text-[var(--color-text-secondary)]"
@@ -107,7 +217,7 @@ export function LogoPickerModal({
 
         {tab === "popular" ? (
           <>
-            <label className="mb-3 flex min-h-[44px] items-center gap-2 rounded-[var(--radius-control)] bg-[var(--color-surface-muted)] px-3">
+            <label className="mb-2.5 flex min-h-[44px] items-center gap-2 rounded-[var(--radius-control)] bg-[var(--color-surface-muted)] px-3">
               <Search size={17} className="shrink-0 text-[var(--color-text-secondary)]" />
               <input
                 type="search"
@@ -116,7 +226,45 @@ export function LogoPickerModal({
                 placeholder="Search services..."
                 className="w-full bg-transparent text-sm text-[var(--color-text)] placeholder:text-[var(--color-text-secondary)] focus:outline-none"
               />
+              {query && (
+                <button
+                  type="button"
+                  aria-label="Clear search"
+                  onClick={() => setQuery("")}
+                  className="flex h-7 w-7 shrink-0 items-center justify-center rounded-full bg-[var(--color-border)]/70 text-[var(--color-text-secondary)]"
+                >
+                  <X size={13} />
+                </button>
+              )}
             </label>
+
+            <div
+              className="mb-3 flex gap-1.5 overflow-x-auto pb-0.5"
+              role="group"
+              aria-label="Logo categories"
+            >
+              {CATEGORY_CHIPS.map((chip) => {
+                const active = category === chip.key;
+                return (
+                  <button
+                    key={chip.key}
+                    type="button"
+                    aria-pressed={active}
+                    onClick={() => {
+                      triggerHaptic();
+                      setCategory(chip.key);
+                    }}
+                    className={`min-h-[34px] shrink-0 rounded-full px-3 text-xs font-semibold transition-all active:scale-95 ${
+                      active
+                        ? "bg-[var(--color-accent)] text-[var(--color-accent-contrast)]"
+                        : "bg-[var(--color-surface-muted)] text-[var(--color-text-secondary)]"
+                    }`}
+                  >
+                    {chip.label}
+                  </button>
+                );
+              })}
+            </div>
 
             <div className="min-h-0 flex-1 overflow-y-auto overscroll-contain pr-0.5">
               {filtered.length > 0 ? (
@@ -128,10 +276,11 @@ export function LogoPickerModal({
                         key={preset.id}
                         type="button"
                         onClick={() => {
+                          triggerHaptic();
                           onSelectPreset(preset);
                           onClose();
                         }}
-                        className={`flex flex-col items-center gap-1.5 rounded-2xl border p-2 text-center transition-colors ${
+                        className={`flex flex-col items-center gap-1.5 rounded-2xl border p-2 text-center transition-all active:scale-[0.96] ${
                           isSelected
                             ? "border-[var(--color-accent)] bg-[var(--color-accent-soft)]"
                             : "border-transparent hover:bg-[var(--color-surface-muted)]"
@@ -148,7 +297,7 @@ export function LogoPickerModal({
                             fill="currentColor"
                             aria-hidden="true"
                           >
-                            <path d={preset.svgPath} />
+                            <path d={preset.svgPath} fillRule={preset.fillRule} clipRule={preset.fillRule} />
                           </svg>
                         </div>
                         <span className="line-clamp-2 w-full text-[10.5px] font-medium leading-tight text-[var(--color-text)]">
@@ -196,10 +345,11 @@ export function LogoPickerModal({
             <button
               type="button"
               onClick={() => {
+                triggerHaptic();
                 onClose();
                 onChooseDevicePhoto();
               }}
-              className="flex min-h-[48px] w-full items-center justify-center gap-2 rounded-[var(--radius-control)] bg-[var(--color-accent)] text-sm font-semibold text-[var(--color-accent-contrast)] shadow-[var(--shadow-card)]"
+              className="flex min-h-[48px] w-full items-center justify-center gap-2 rounded-[var(--radius-control)] bg-[var(--color-accent)] text-sm font-semibold text-[var(--color-accent-contrast)] shadow-[var(--shadow-card)] active:scale-[0.98]"
             >
               <ImagePlus size={18} />
               Choose from Gallery

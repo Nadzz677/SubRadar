@@ -24,6 +24,9 @@ interface HomeProps {
   onSelectPlan: (planId: string) => void;
   onCancelPlan: (plan: Plan) => void;
   onAddPlan: () => void;
+  onViewAllPlans?: () => void;
+  onOpenSettings?: () => void;
+  onRolloverPastPlans?: (plans: Plan[]) => Promise<void>;
 }
 
 interface ChartSegment {
@@ -189,10 +192,14 @@ export function Home({
   onSelectPlan,
   onCancelPlan,
   onAddPlan,
+  onViewAllPlans,
+  onOpenSettings,
+  onRolloverPastPlans,
 }: HomeProps) {
   const [period, setPeriod] = useState<SpendPeriod>("monthly");
   const [chartMode, setChartMode] = useState<ChartMode>("bar");
   const [selectedSliceKey, setSelectedSliceKey] = useState<string | null>(null);
+  const [rollingOver, setRollingOver] = useState(false);
 
   const totals = calculateSpendingTotals(plans, settings.currency);
   const shares = calculateSpendingShares(plans, settings.currency, period);
@@ -201,10 +208,19 @@ export function Home({
     .filter((p) => p.status === "trial" && daysUntilDate(p.nextChargeDate) <= 7)
     .sort((a, b) => a.nextChargeDate.localeCompare(b.nextChargeDate));
 
-  const comingUpNext = plans
+  const allActiveSorted = plans
     .filter((p) => p.status === "active")
-    .sort((a, b) => a.nextChargeDate.localeCompare(b.nextChargeDate))
-    .slice(0, 6);
+    .sort((a, b) => a.nextChargeDate.localeCompare(b.nextChargeDate));
+
+  const comingUpNext = allActiveSorted.slice(0, 6);
+  const pastActivePlans = allActiveSorted.filter((p) => daysUntilDate(p.nextChargeDate) < 0);
+  const otherCurrencyCodes = Array.from(
+    new Set(
+      allActiveSorted
+        .filter((p) => p.currency !== settings.currency)
+        .map((p) => p.currency)
+    )
+  );
 
   const nextDuePlan = comingUpNext[0] ?? null;
 
@@ -472,10 +488,23 @@ export function Home({
           </div>
 
           {totals.otherCurrencyCount > 0 && (
-            <p className="text-[11px] text-[var(--color-text-secondary)]">
-              {totals.otherCurrencyCount} active{" "}
-              {totals.otherCurrencyCount === 1 ? "plan uses" : "plans use"} another currency.
-            </p>
+            <button
+              type="button"
+              onClick={() => {
+                triggerHaptic();
+                onOpenSettings?.();
+              }}
+              className="flex w-full items-center justify-between gap-2 rounded-xl bg-[var(--color-surface-muted)]/60 px-3 py-2 text-left text-[11.5px] text-[var(--color-text-secondary)] transition-opacity active:opacity-80"
+            >
+              <span>
+                {totals.otherCurrencyCount} active{" "}
+                {totals.otherCurrencyCount === 1 ? "plan" : "plans"} in{" "}
+                {otherCurrencyCodes.join(", ")} not included
+              </span>
+              {onOpenSettings && (
+                <ChevronRight size={14} className="shrink-0 opacity-70" aria-hidden="true" />
+              )}
+            </button>
           )}
           </div>
         </div>
@@ -522,7 +551,42 @@ export function Home({
       )}
 
       <div className="space-y-2.5">
-        <h2 className="px-0.5 text-lg font-bold tracking-tight">Coming Up Next</h2>
+        <div className="flex items-center justify-between gap-2 px-0.5">
+          <h2 className="text-lg font-bold tracking-tight">Coming Up Next</h2>
+          {allActiveSorted.length > 6 && onViewAllPlans && (
+            <button
+              type="button"
+              onClick={() => {
+                triggerHaptic();
+                onViewAllPlans();
+              }}
+              className="inline-flex min-h-[34px] items-center gap-0.5 text-xs font-semibold text-[var(--color-accent)] active:opacity-75"
+            >
+              See all ({allActiveSorted.length})
+              <ChevronRight size={14} aria-hidden="true" />
+            </button>
+          )}
+        </div>
+        {pastActivePlans.length > 0 && onRolloverPastPlans && (
+          <div className="flex items-center justify-between gap-3 rounded-2xl border border-[var(--color-border)] bg-[var(--color-surface)] px-3.5 py-2.5 shadow-[var(--shadow-card)]">
+            <p className="text-xs text-[var(--color-text-secondary)]">
+              {pastActivePlans.length}{" "}
+              {pastActivePlans.length === 1 ? "renewal date has" : "renewal dates have"} passed.
+            </p>
+            <button
+              type="button"
+              disabled={rollingOver}
+              onClick={() => {
+                triggerHaptic();
+                setRollingOver(true);
+                void onRolloverPastPlans(pastActivePlans).finally(() => setRollingOver(false));
+              }}
+              className="min-h-[34px] shrink-0 rounded-full bg-[var(--color-accent-soft)] px-3 text-xs font-semibold text-[var(--color-accent)] active:scale-95 disabled:opacity-60"
+            >
+              {rollingOver ? "Updating..." : "Update dates"}
+            </button>
+          </div>
+        )}
         {comingUpNext.length > 0 ? (
           <div className="divide-y divide-[var(--color-border)] overflow-hidden rounded-[var(--radius-card)] border border-[var(--color-border)] bg-[var(--color-surface)] shadow-[var(--shadow-card)]">
             {comingUpNext.map((plan) => (

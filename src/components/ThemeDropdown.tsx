@@ -1,6 +1,8 @@
 import { useEffect, useState } from "react";
 import { createPortal } from "react-dom";
 import { Check, ChevronDown, X } from "lucide-react";
+import { useModalBackHandler } from "../lib/backStack";
+import { triggerHaptic } from "../lib/native";
 import {
   getThemeOption,
   THEME_OPTIONS,
@@ -36,6 +38,8 @@ export function ThemeDropdown({ value, onChange }: ThemeDropdownProps) {
   const [open, setOpen] = useState(false);
   const current = getThemeOption(value);
 
+  useModalBackHandler(open, () => setOpen(false));
+
   useEffect(() => {
     if (!open) return;
     const onKeyDown = (event: KeyboardEvent) => {
@@ -55,8 +59,11 @@ export function ThemeDropdown({ value, onChange }: ThemeDropdownProps) {
         aria-label="Theme"
         aria-haspopup="listbox"
         aria-expanded={open}
-        onClick={() => setOpen(true)}
-        className="flex min-h-[40px] items-center gap-2 rounded-xl bg-[var(--color-surface-muted)] px-3 text-sm font-semibold text-[var(--color-text)] transition-colors"
+        onClick={() => {
+          triggerHaptic();
+          setOpen(true);
+        }}
+        className="flex min-h-[40px] items-center gap-2 rounded-xl bg-[var(--color-surface-muted)] px-3 text-sm font-semibold text-[var(--color-text)] transition-transform active:scale-[0.97]"
       >
         <ThemeSwatch option={current} size={16} />
         <span>{current.label}</span>
@@ -117,10 +124,11 @@ export function ThemeDropdown({ value, onChange }: ThemeDropdownProps) {
                               role="option"
                               aria-selected={selected}
                               onClick={() => {
+                                triggerHaptic();
                                 onChange(option.id);
                                 setOpen(false);
                               }}
-                              className={`flex min-h-[50px] w-full items-center gap-3 px-3.5 text-left transition-colors ${
+                              className={`flex min-h-[50px] w-full items-center gap-3 px-3.5 text-left transition-all active:scale-[0.99] ${
                                 selected
                                   ? "bg-[var(--color-accent-soft)] text-[var(--color-text)]"
                                   : "hover:bg-[var(--color-surface-muted)]/60"

@@ -167,6 +167,7 @@ export function PlanDetails({
           </button>
           <ToggleSwitch
             checked={plan.reminderEnabled && plan.status !== "canceled"}
+            disabled={plan.status === "canceled"}
             onChange={(next) => {
               if (plan.status === "canceled") return;
               void onToggleReminder(plan, next);

@@ -53,6 +53,15 @@ export async function ensureReminderChannel(): Promise<void> {
   }
 }
 
+export async function checkNotificationPermissionGranted(): Promise<boolean> {
+  if (!isTauriRuntime()) return true;
+  try {
+    return await isPermissionGranted();
+  } catch {
+    return true;
+  }
+}
+
 export async function ensureNotificationPermission(): Promise<boolean> {
   if (!isTauriRuntime()) return false;
   try {

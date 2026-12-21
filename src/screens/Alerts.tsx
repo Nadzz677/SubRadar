@@ -1,19 +1,23 @@
 import { useState } from "react";
 import { createPortal } from "react-dom";
-import { Bell, Check, CheckCheck, History, Trash2, X } from "lucide-react";
+import { Bell, BellOff, Check, CheckCheck, History, Trash2, X } from "lucide-react";
 import { ServiceAvatar } from "../components/ServiceAvatar";
+import { useModalBackHandler } from "../lib/backStack";
+import { triggerHaptic } from "../lib/native";
 import {
   addDaysToIsoDate,
   daysUntilDate,
   formatCents,
   formatShortDate,
   type AlertHistoryEntry,
+  type AppSettings,
   type Plan,
 } from "../types/subscription";
 
 interface AlertsProps {
   plans: Plan[];
   alertHistory: AlertHistoryEntry[];
+  settings?: AppSettings;
   onSelectPlan: (planId: string) => void;
   onDismissAlert: (alertId: string) => Promise<void>;
   onClearHistory: () => Promise<void>;
@@ -39,6 +43,7 @@ function shortOffsetLabel(offsetDays: number): string {
 export function Alerts({
   plans,
   alertHistory,
+  settings,
   onSelectPlan,
   onDismissAlert,
   onClearHistory,
@@ -48,37 +53,44 @@ export function Alerts({
   const [confirmClear, setConfirmClear] = useState(false);
   const [clearing, setClearing] = useState(false);
   const currentNow = now ?? new Date();
+  const remindersPaused = settings ? !settings.remindersEnabled : false;
+  const watchTrials = settings ? settings.watchEndingTrials : true;
+
+  useModalBackHandler(showHistoryModal, () => setShowHistoryModal(false));
 
   const items: AlertRowItem[] = [];
-  for (const plan of plans) {
-    if (plan.status === "canceled" || !plan.reminderEnabled) continue;
+  if (!remindersPaused) {
+    for (const plan of plans) {
+      if (plan.status === "canceled" || !plan.reminderEnabled) continue;
+      if (plan.status === "trial" && !watchTrials) continue;
 
-    const daysUntilCharge = daysUntilDate(plan.nextChargeDate, currentNow);
-    // Only show reminders for charges due today or in the future.
-    if (daysUntilCharge < 0) continue;
+      const daysUntilCharge = daysUntilDate(plan.nextChargeDate, currentNow);
+      // Only show reminders for charges due today or in the future.
+      if (daysUntilCharge < 0) continue;
 
-    const scheduledEntry = alertHistory.find(
-      (entry) => entry.planId === plan.id && entry.status === "scheduled"
-    );
-    const latestForPlan = alertHistory.find((entry) => entry.planId === plan.id);
-    if (!scheduledEntry && latestForPlan?.status === "dismissed") {
-      continue;
+      const scheduledEntry = alertHistory.find(
+        (entry) => entry.planId === plan.id && entry.status === "scheduled"
+      );
+      const latestForPlan = alertHistory.find((entry) => entry.planId === plan.id);
+      if (!scheduledEntry && latestForPlan?.status === "dismissed") {
+        continue;
+      }
+
+      const alertDate = addDaysToIsoDate(plan.nextChargeDate, -plan.reminderOffsetDays);
+      const daysUntilAlert = daysUntilDate(alertDate, currentNow);
+
+      const bucket: AlertRowItem["bucket"] =
+        daysUntilCharge <= 2 || daysUntilAlert <= 3 ? "soon" : "later";
+
+      items.push({
+        plan,
+        alertDate,
+        daysUntilCharge,
+        daysUntilAlert,
+        alertId: scheduledEntry?.id ?? null,
+        bucket,
+      });
     }
-
-    const alertDate = addDaysToIsoDate(plan.nextChargeDate, -plan.reminderOffsetDays);
-    const daysUntilAlert = daysUntilDate(alertDate, currentNow);
-
-    const bucket: AlertRowItem["bucket"] =
-      daysUntilCharge <= 2 || daysUntilAlert <= 3 ? "soon" : "later";
-
-    items.push({
-      plan,
-      alertDate,
-      daysUntilCharge,
-      daysUntilAlert,
-      alertId: scheduledEntry?.id ?? null,
-      bucket,
-    });
   }
 
   const soonItems = items
@@ -203,8 +215,11 @@ export function Alerts({
                 <button
                   type="button"
                   aria-label={`Mark ${item.plan.name} alert read`}
-                  onClick={() => void onDismissAlert(item.alertId!)}
-                  className="flex h-10 w-10 shrink-0 items-center justify-center rounded-full bg-[var(--color-surface-muted)] text-[var(--color-text-secondary)] transition-colors active:scale-95"
+                  onClick={() => {
+                    triggerHaptic();
+                    void onDismissAlert(item.alertId!);
+                  }}
+                  className="flex h-10 w-10 shrink-0 items-center justify-center rounded-full bg-[var(--color-surface-muted)] text-[var(--color-text-secondary)] transition-transform active:scale-95"
                 >
                   <Check size={16} />
                 </button>
@@ -229,7 +244,9 @@ export function Alerts({
         <div>
           <h1 className="text-[28px] font-bold tracking-tight">Alerts</h1>
           <p className="mt-0.5 text-xs text-[var(--color-text-secondary)]">
-            {soonItems.length > 0
+            {remindersPaused
+              ? "Reminders are paused in Settings"
+              : soonItems.length > 0
               ? `${soonItems.length} due soon`
               : "All reminders are up to date"}
           </p>
@@ -237,8 +254,11 @@ export function Alerts({
         {dismissibleIds.length > 1 && (
           <button
             type="button"
-            onClick={() => void handleMarkAllRead()}
-            className="mt-1 inline-flex min-h-[38px] shrink-0 items-center gap-1.5 rounded-full bg-[var(--color-surface-muted)] px-3 text-xs font-semibold text-[var(--color-text)]"
+            onClick={() => {
+              triggerHaptic();
+              void handleMarkAllRead();
+            }}
+            className="mt-1 inline-flex min-h-[38px] shrink-0 items-center gap-1.5 rounded-full bg-[var(--color-surface-muted)] px-3 text-xs font-semibold text-[var(--color-text)] transition-transform active:scale-95"
           >
             <CheckCheck size={14} />
             Mark all read
@@ -246,7 +266,17 @@ export function Alerts({
         )}
       </div>
 
-      {!hasActiveAlerts ? (
+      {remindersPaused ? (
+        <div className="flex flex-col items-center rounded-[var(--radius-card)] border border-[var(--color-border)] bg-[var(--color-surface)] px-5 py-8 text-center shadow-[var(--shadow-card)]">
+          <div className="flex h-12 w-12 items-center justify-center rounded-full bg-[var(--color-surface-muted)] text-[var(--color-text-secondary)]">
+            <BellOff size={22} />
+          </div>
+          <p className="mt-3 text-sm font-semibold">Reminders are paused</p>
+          <p className="mt-1 text-xs leading-relaxed text-[var(--color-text-secondary)]">
+            Turn on Trial &amp; renewal alerts in Settings to resume reminders.
+          </p>
+        </div>
+      ) : !hasActiveAlerts ? (
         <div className="flex flex-col items-center rounded-[var(--radius-card)] border border-[var(--color-border)] bg-[var(--color-surface)] px-5 py-8 text-center shadow-[var(--shadow-card)]">
           <div className="flex h-12 w-12 items-center justify-center rounded-full bg-[var(--color-surface-muted)] text-[var(--color-text-secondary)]">
             <Bell size={22} />
@@ -272,10 +302,11 @@ export function Alerts({
             <button
               type="button"
               onClick={() => {
+                triggerHaptic();
                 setConfirmClear(false);
                 setShowHistoryModal(true);
               }}
-              className="inline-flex min-h-[32px] items-center gap-1 text-xs font-semibold text-[var(--color-accent)]"
+              className="inline-flex min-h-[32px] items-center gap-1 text-xs font-semibold text-[var(--color-accent)] active:opacity-75"
             >
               <History size={13} />
               View all ({historyItems.length})

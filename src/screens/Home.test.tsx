@@ -1,4 +1,4 @@
-import { fireEvent, render, screen } from "@testing-library/react";
+import { fireEvent, render, screen, waitFor } from "@testing-library/react";
 import { describe, expect, it, vi } from "vitest";
 import { Home } from "./Home";
 import { DEFAULT_SETTINGS, type Plan } from "../types/subscription";
@@ -140,5 +140,45 @@ describe("Home screen", () => {
     expect(screen.getByText("$240.00")).toBeInTheDocument();
     expect(screen.getByText("$118.80")).toBeInTheDocument();
     expect(screen.getByText("$54.00")).toBeInTheDocument();
+  });
+
+  it("shows See all link, multi-currency hint, and past-renewal update prompt", async () => {
+    const onViewAllPlans = vi.fn();
+    const onOpenSettings = vi.fn();
+    const onRolloverPastPlans = vi.fn().mockResolvedValue(undefined);
+    const manyPlans: Plan[] = Array.from({ length: 7 }, (_, i) => ({
+      ...PLANS[0],
+      id: `mp-${i}`,
+      name: `Plan ${i + 1}`,
+      currency: i === 6 ? "MYR" : "USD",
+      nextChargeDate: i === 0 ? "2020-01-01" : "2027-06-01",
+    }));
+
+    render(
+      <Home
+        plans={manyPlans}
+        settings={DEFAULT_SETTINGS}
+        onSelectPlan={vi.fn()}
+        onCancelPlan={vi.fn()}
+        onAddPlan={vi.fn()}
+        onViewAllPlans={onViewAllPlans}
+        onOpenSettings={onOpenSettings}
+        onRolloverPastPlans={onRolloverPastPlans}
+      />
+    );
+
+    fireEvent.click(screen.getByRole("button", { name: /See all \(7\)/i }));
+    expect(onViewAllPlans).toHaveBeenCalledTimes(1);
+
+    fireEvent.click(screen.getByRole("button", { name: /1 active plan in MYR not included/i }));
+    expect(onOpenSettings).toHaveBeenCalledTimes(1);
+
+    const updateBtn = screen.getByRole("button", { name: "Update dates" });
+    fireEvent.click(updateBtn);
+    await waitFor(() => {
+      expect(onRolloverPastPlans).toHaveBeenCalledTimes(1);
+      expect(updateBtn).not.toBeDisabled();
+    });
+    expect(onRolloverPastPlans).toHaveBeenCalledWith([manyPlans[0]]);
   });
 });

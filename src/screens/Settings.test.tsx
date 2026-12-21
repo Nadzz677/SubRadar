@@ -151,4 +151,23 @@ describe("Settings screen", () => {
     fireEvent.click(screen.getByRole("button", { name: "Sign out of Google" }));
     await waitFor(() => expect(onGoogleSignOut).toHaveBeenCalledTimes(1));
   });
+
+  it("shows notification permission warning banner when reminders are blocked", async () => {
+    const onRequestNotificationPermission = vi.fn().mockResolvedValue(true);
+    render(
+      <Settings
+        settings={{ ...DEFAULT_SETTINGS, remindersEnabled: true }}
+        onUpdateSettings={vi.fn().mockResolvedValue(undefined)}
+        onReplayTour={vi.fn()}
+        onExportBackup={vi.fn()}
+        onImportBackup={vi.fn()}
+        notificationPermissionGranted={false}
+        onRequestNotificationPermission={onRequestNotificationPermission}
+      />
+    );
+
+    expect(screen.getByText("Phone notifications are blocked for SubRadar.")).toBeInTheDocument();
+    fireEvent.click(screen.getByRole("button", { name: "Turn on" }));
+    await waitFor(() => expect(onRequestNotificationPermission).toHaveBeenCalledTimes(1));
+  });
 });

@@ -2,6 +2,7 @@ import { useMemo, useState } from "react";
 import { createPortal } from "react-dom";
 import { ArrowUpDown, Check, ChevronRight, Search, X } from "lucide-react";
 import { ServiceAvatar } from "../components/ServiceAvatar";
+import { useModalBackHandler } from "../lib/backStack";
 import { triggerHaptic } from "../lib/native";
 import {
   formatCents,
@@ -72,6 +73,8 @@ export function MyPlans({ plans, onSelectPlan }: MyPlansProps) {
   const [filter, setFilter] = useState<FilterOption>("all");
   const [sortBy, setSortBy] = useState<SortOption>("next");
   const [sortOpen, setSortOpen] = useState(false);
+
+  useModalBackHandler(sortOpen, () => setSortOpen(false));
 
   const activeSort = SORT_OPTIONS.find((item) => item.key === sortBy) ?? SORT_OPTIONS[0];
 

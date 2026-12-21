@@ -1,5 +1,7 @@
 import { createPortal } from "react-dom";
 import { LogOut } from "lucide-react";
+import { useModalBackHandler } from "../lib/backStack";
+import { triggerHaptic } from "../lib/native";
 
 interface ExitConfirmModalProps {
   open: boolean;
@@ -8,6 +10,7 @@ interface ExitConfirmModalProps {
 }
 
 export function ExitConfirmModal({ open, onStay, onExit }: ExitConfirmModalProps) {
+  useModalBackHandler(open, onStay);
   if (!open) return null;
 
   return createPortal(
@@ -46,14 +49,20 @@ export function ExitConfirmModal({ open, onStay, onExit }: ExitConfirmModalProps
         <div className="mt-6 flex items-center gap-3">
           <button
             type="button"
-            onClick={onStay}
+            onClick={() => {
+              triggerHaptic();
+              onStay();
+            }}
             className="min-h-[50px] shrink-0 rounded-2xl border border-[var(--color-border)] bg-[var(--color-surface)] px-6 text-[15px] font-semibold text-[var(--color-text)] transition-transform active:scale-[0.98]"
           >
             Stay
           </button>
           <button
             type="button"
-            onClick={onExit}
+            onClick={() => {
+              triggerHaptic();
+              onExit();
+            }}
             className="min-h-[50px] flex-1 rounded-2xl bg-[var(--color-danger)] text-[15px] font-bold text-white shadow-sm transition-transform active:scale-[0.98]"
           >
             Exit

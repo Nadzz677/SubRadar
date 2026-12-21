@@ -88,6 +88,8 @@ describe("PlanDetails screen", () => {
     });
     expect(screen.queryByRole("button", { name: /Mark Renewed/i })).not.toBeInTheDocument();
     expect(screen.queryByRole("button", { name: /Mark as Canceled/i })).not.toBeInTheDocument();
+    const reminderSwitch = screen.getByRole("switch", { name: "Toggle plan reminder" });
+    expect(reminderSwitch).toBeDisabled();
   });
 
   it("displays cancel link details inside the info card and shows Not added when empty", () => {

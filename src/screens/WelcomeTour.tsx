@@ -1,15 +1,11 @@
 import { type TouchEvent, useEffect, useRef, useState } from "react";
 import {
   ArrowLeft,
-  BarChart3,
   Bell,
   Check,
-  ChevronRight,
   Clock,
-  Link2,
   Mail,
-  Palette,
-  PieChart,
+  Plus,
   ShieldCheck,
   Sparkles,
 } from "lucide-react";
@@ -31,15 +27,15 @@ const SLIDES = [
   },
   {
     title: "Catch free trials before they charge",
-    body: "Pick how early you want a nudge: same day, 1 day, 3 days, a week, or your own custom schedule.",
+    body: "Pick how early you want a nudge: 1 day, 2 days, a week, or your own schedule.",
   },
   {
     title: "Add a plan in seconds",
-    body: "Pick a popular icon or paste a receipt email to prefill your plan and official cancel link.",
+    body: "Pick a popular icon or paste a receipt email and let SubRadar fill in the details.",
   },
   {
     title: "Private on your phone",
-    body: "No bank login needed. Your plans stay on this device, with optional local backups anytime.",
+    body: "No bank login needed. Everything stays on this device, with optional backup anytime.",
   },
 ] as const;
 
@@ -173,47 +169,32 @@ export function WelcomeTour({ onComplete, onRequestExit }: WelcomeTourProps) {
         </div>
       </header>
 
-      {/* Slide Visual Showcase (mirrors live SubRadar UI) */}
+      {/* Lively layered visual showcase with soft circular backdrop orbs */}
       <div
         key={`visual-${step}`}
-        className={`${animClass} my-5 flex flex-1 flex-col items-center justify-center`}
+        className={`${animClass} my-6 flex flex-1 flex-col items-center justify-center`}
       >
         {step === 0 && (
-          <div className="w-full max-w-[340px] space-y-2.5" aria-hidden="true">
-            {/* Period & chart pills outside card — matches live Home screen */}
-            <div className="flex items-center justify-between px-0.5">
-              <div className="inline-flex items-center rounded-full border border-[var(--color-border)] bg-[var(--color-surface-muted)] p-0.5 text-[11px] font-semibold">
-                <span className="rounded-full bg-[var(--color-surface)] px-3 py-1 text-[var(--color-text)] shadow-sm">
-                  Monthly
-                </span>
-                <span className="px-3 py-1 text-[var(--color-text-secondary)]">Yearly</span>
-              </div>
-              <div className="inline-flex items-center rounded-full border border-[var(--color-border)] bg-[var(--color-surface-muted)] p-0.5">
-                <span className="flex h-6 w-7 items-center justify-center rounded-full bg-[var(--color-surface)] text-[var(--color-accent)] shadow-sm">
-                  <BarChart3 size={12.5} />
-                </span>
-                <span className="flex h-6 w-7 items-center justify-center rounded-full text-[var(--color-text-secondary)]">
-                  <PieChart size={12.5} />
-                </span>
-              </div>
-            </div>
+          <div
+            className="tour-float relative flex w-full max-w-[330px] flex-col items-center py-8"
+            aria-hidden="true"
+          >
+            {/* Layered soft circular backdrop orbs */}
+            <div className="absolute left-1/2 top-1/2 h-60 w-60 -translate-x-1/2 -translate-y-1/2 rounded-full bg-[var(--color-surface-muted)] opacity-80" />
+            <div className="absolute right-3 top-6 h-32 w-32 rounded-full bg-[var(--color-accent-soft)] opacity-80" />
 
-            {/* Editorial Surface Hero Card preview */}
-            <div className="rounded-[24px] border border-[var(--color-border)] bg-[var(--color-surface)] p-4.5 shadow-[var(--shadow-card)]">
-              <div className="flex items-center justify-between gap-2">
-                <p className="text-[11px] font-semibold uppercase tracking-wider text-[var(--color-text-secondary)]">
-                  Monthly spending
-                </p>
-                <span className="rounded-full bg-[var(--color-trial-soft)] px-2 py-0.5 text-[10px] font-semibold text-[var(--color-trial-text)]">
-                  1 trial ending
-                </span>
-              </div>
-              <p className="mt-2 text-[34px] font-bold leading-none tracking-tight text-[var(--color-text)] tabular-nums">
+            {/* Gently tilted main spending card */}
+            <div className="relative w-[92%] -rotate-2 rounded-[24px] border border-[var(--color-border)] bg-[var(--color-surface)] p-5 shadow-[var(--shadow-nav)]">
+              <p className="text-xs font-medium text-[var(--color-text-secondary)]">
+                Monthly spending
+              </p>
+              <p className="mt-1 text-[38px] font-bold leading-none tracking-tight text-[var(--color-text)] tabular-nums">
                 $45.97
               </p>
-
-              {/* Segmented bar */}
-              <div className="mt-3.5 flex h-2.5 w-full overflow-hidden rounded-full bg-[var(--color-surface-muted)]">
+              <p className="mt-2 text-xs text-[var(--color-text-secondary)] tabular-nums">
+                $551.64 / yr · 3 active plans
+              </p>
+              <div className="mt-3 flex h-2 w-full overflow-hidden rounded-full bg-[var(--color-surface-muted)]">
                 {PREVIEW_BAR_ITEMS.map((item, idx) => (
                   <span
                     key={item.name}
@@ -222,246 +203,150 @@ export function WelcomeTour({ onComplete, onRequestExit }: WelcomeTourProps) {
                   />
                 ))}
               </div>
-              <div className="mt-2.5 flex flex-wrap gap-x-3 gap-y-1">
-                {PREVIEW_BAR_ITEMS.map((item, idx) => (
-                  <span
-                    key={item.name}
-                    className="inline-flex items-center gap-1 text-[11px] text-[var(--color-text-secondary)]"
-                  >
-                    <span
-                      className="h-2 w-2 rounded-full"
-                      style={{ backgroundColor: barColors[idx] }}
-                    />
-                    <span className="font-medium text-[var(--color-text)]">{item.name}</span>
-                    <span className="tabular-nums">{item.percent}%</span>
-                  </span>
-                ))}
-              </div>
-
-              <div className="mt-3.5 grid grid-cols-3 gap-2 border-t border-[var(--color-border)] pt-3">
-                <div>
-                  <p className="text-[10px] text-[var(--color-text-secondary)]">Yearly</p>
-                  <p className="text-xs font-semibold tabular-nums">$551.64</p>
-                </div>
-                <div>
-                  <p className="text-[10px] text-[var(--color-text-secondary)]">Active</p>
-                  <p className="text-xs font-semibold tabular-nums">3 plans</p>
-                </div>
-                <div>
-                  <p className="text-[10px] text-[var(--color-text-secondary)]">Next</p>
-                  <p className="text-xs font-semibold">Dec 24</p>
-                </div>
-              </div>
             </div>
 
-            {/* Grouped plan list preview */}
-            <div className="divide-y divide-[var(--color-border)] overflow-hidden rounded-[20px] border border-[var(--color-border)] bg-[var(--color-surface)] shadow-[var(--shadow-card)]">
-              <div className="flex items-center gap-3 px-3.5 py-2.5">
-                <ServiceAvatar name="Google One" logoData="preset:google-one" size="sm" status="active" />
-                <div className="min-w-0 flex-1">
-                  <p className="truncate text-[13px] font-semibold">Google One</p>
-                  <p className="text-[11px] text-[var(--color-text-secondary)]">Monthly</p>
-                </div>
-                <p className="text-[13px] font-bold tabular-nums">$19.99</p>
-                <ChevronRight size={14} className="text-[var(--color-text-secondary)] opacity-60" />
-              </div>
-              <div className="flex items-center gap-3 px-3.5 py-2.5">
+            {/* Overlapping floating plan pills */}
+            <div className="relative z-10 -mt-3.5 flex w-full items-start justify-between gap-2 px-1">
+              <div className="flex -rotate-3 items-center gap-2 rounded-2xl border border-[var(--color-border)] bg-[var(--color-surface)] px-3 py-2 shadow-[var(--shadow-nav)]">
                 <ServiceAvatar name="Spotify" logoData="preset:spotify" size="sm" status="active" />
-                <div className="min-w-0 flex-1">
-                  <p className="truncate text-[13px] font-semibold">Spotify</p>
-                  <p className="text-[11px] text-[var(--color-text-secondary)]">Monthly</p>
-                </div>
-                <p className="text-[13px] font-bold tabular-nums">$13.99</p>
-                <ChevronRight size={14} className="text-[var(--color-text-secondary)] opacity-60" />
+                <span className="text-xs font-semibold whitespace-nowrap tabular-nums">
+                  Spotify · $13.99
+                </span>
+              </div>
+              <div className="mt-3 flex rotate-2 items-center gap-2 rounded-2xl border border-[var(--color-border)] bg-[var(--color-surface)] px-3 py-2 shadow-[var(--shadow-nav)]">
+                <ServiceAvatar name="Google One" logoData="preset:google-one" size="sm" status="active" />
+                <span className="text-xs font-semibold whitespace-nowrap tabular-nums">
+                  Google · $19.99
+                </span>
               </div>
             </div>
           </div>
         )}
 
         {step === 1 && (
-          <div className="w-full max-w-[340px] space-y-3" aria-hidden="true">
-            {/* Ending Soon hairline card */}
-            <div className="space-y-1.5">
-              <p className="px-1 text-[11px] font-semibold uppercase tracking-wide text-[var(--color-trial)]">
-                Ending Soon
-              </p>
-              <div className="divide-y divide-[var(--color-border)] overflow-hidden rounded-[22px] border border-[var(--color-border)] bg-[var(--color-surface)] shadow-[var(--shadow-card)]">
-                <div className="flex items-center gap-3 px-4 py-3.5">
-                  <ServiceAvatar name="YouTube Premium" logoData="preset:youtube" size="md" status="trial" />
-                  <div className="min-w-0 flex-1">
-                    <p className="truncate text-sm font-semibold">YouTube Premium</p>
-                    <p className="mt-0.5 flex items-center gap-1 text-xs font-medium text-[var(--color-trial)] tabular-nums">
-                      <Clock size={12} />
-                      $13.99 after · 18h left
-                    </p>
-                  </div>
-                  <span className="shrink-0 rounded-full bg-[var(--color-danger-soft)] px-3.5 py-1.5 text-xs font-semibold text-[var(--color-danger)]">
-                    Cancel
-                  </span>
-                </div>
-                <div className="flex items-center gap-3 px-4 py-3">
-                  <ServiceAvatar name="iCloud+" logoData="preset:icloud" size="md" status="trial" />
-                  <div className="min-w-0 flex-1">
-                    <p className="truncate text-sm font-semibold">iCloud+</p>
-                    <span className="mt-1 inline-flex items-center gap-1 rounded-full bg-[var(--color-trial-soft)] px-2 py-0.5 text-[10.5px] font-semibold text-[var(--color-trial-text)]">
-                      Trial · 3d left
-                    </span>
-                  </div>
-                  <span className="text-xs font-bold text-[var(--color-text-secondary)] tabular-nums">
-                    $2.99
-                  </span>
-                </div>
+          <div
+            className="tour-float relative flex w-full max-w-[330px] flex-col items-center gap-6 py-8"
+            aria-hidden="true"
+          >
+            {/* Soft warm amber circular orb */}
+            <div className="absolute left-1/2 top-1/2 h-60 w-60 -translate-x-1/2 -translate-y-1/2 rounded-full bg-[var(--color-trial-soft)] opacity-85" />
+
+            {/* Tilted trial alert card */}
+            <div className="relative flex w-full -rotate-1 items-center gap-3 rounded-[22px] border border-[var(--color-trial-soft)] bg-[var(--color-surface)] p-4 shadow-[var(--shadow-nav)]">
+              <ServiceAvatar name="YouTube Premium" logoData="preset:youtube" size="md" status="trial" />
+              <div className="min-w-0 flex-1">
+                <p className="truncate text-[14.5px] font-bold">YouTube Trial</p>
+                <span className="mt-1 inline-flex items-center gap-1 rounded-full bg-[var(--color-trial-soft)] px-2.5 py-0.5 text-[11px] font-semibold text-[var(--color-trial-text)]">
+                  <Clock size={11} />
+                  Trial · 18h left
+                </span>
               </div>
+              <span className="shrink-0 rounded-full bg-[var(--color-danger-soft)] px-3.5 py-2 text-xs font-semibold text-[var(--color-danger)]">
+                Cancel
+              </span>
             </div>
 
-            {/* Real Alert Timing picker card */}
-            <div className="space-y-3 rounded-[22px] border border-[var(--color-border)] bg-[var(--color-surface)] p-4 shadow-[var(--shadow-card)]">
-              <div className="flex items-center justify-between">
-                <span className="flex items-center gap-2 text-xs font-semibold text-[var(--color-text)]">
-                  <Bell size={15} className="text-[var(--color-accent)]" />
-                  Remind me before it charges
-                </span>
-                <span className="h-5 w-9 rounded-full bg-[var(--color-accent)] p-0.5">
-                  <span className="block h-4 w-4 translate-x-4 rounded-full bg-white shadow-sm" />
-                </span>
-              </div>
-              <div className="flex flex-wrap gap-1.5">
-                {["Same day", "1 day", "3 days", "1 week", "Custom"].map((label) => {
-                  const selected = label === "3 days";
-                  return (
-                    <span
-                      key={label}
-                      className={`rounded-full px-3 py-1.5 text-[11px] font-semibold ${
-                        selected
-                          ? "bg-[var(--color-accent)] text-[var(--color-accent-contrast)]"
-                          : "bg-[var(--color-surface-muted)] text-[var(--color-text-secondary)]"
-                      }`}
-                    >
-                      {label}
-                    </span>
-                  );
-                })}
-              </div>
+            {/* Tilted reminder timing pill */}
+            <div className="relative flex rotate-2 items-center gap-1.5 rounded-full border border-[var(--color-border)] bg-[var(--color-surface)] px-3.5 py-2 shadow-[var(--shadow-nav)]">
+              <Bell size={16} className="mr-0.5 text-[var(--color-accent)]" />
+              <span className="rounded-full bg-[var(--color-surface-muted)] px-2.5 py-1 text-xs font-medium text-[var(--color-text-secondary)]">
+                1 day
+              </span>
+              <span className="rounded-full bg-[var(--color-accent)] px-3 py-1 text-xs font-semibold text-[var(--color-accent-contrast)] shadow-sm">
+                2 days
+              </span>
+              <span className="rounded-full bg-[var(--color-surface-muted)] px-2.5 py-1 text-xs font-medium text-[var(--color-text-secondary)]">
+                1 week
+              </span>
             </div>
           </div>
         )}
 
         {step === 2 && (
-          <div className="w-full max-w-[340px] space-y-2.5" aria-hidden="true">
-            {/* Real Manual | Paste Email segmented control */}
-            <div className="grid grid-cols-2 gap-1 rounded-[var(--radius-control)] border border-[var(--color-border)] bg-[var(--color-surface-muted)] p-1 text-xs font-semibold">
+          <div
+            className="tour-float relative flex w-full max-w-[330px] flex-col items-center gap-3 py-5"
+            aria-hidden="true"
+          >
+            {/* Soft cool circular orb */}
+            <div className="absolute left-1/2 top-1/2 h-64 w-64 -translate-x-1/2 -translate-y-1/2 rounded-full bg-[var(--color-accent-soft)] opacity-85" />
+
+            {/* Segmented control pill */}
+            <div className="relative grid w-[84%] grid-cols-2 rounded-[var(--radius-control)] border border-[var(--color-border)] bg-[var(--color-surface-muted)] p-1 text-xs font-semibold shadow-sm">
               <div className="py-2 text-center text-[var(--color-text-secondary)]">
                 Manual
               </div>
-              <div className="flex items-center justify-center gap-1.5 rounded-xl bg-[var(--color-surface)] py-2 text-[var(--color-text)] shadow-sm">
-                <Mail size={13.5} className="text-[var(--color-accent)]" />
+              <div className="flex items-center justify-center gap-1.5 rounded-xl bg-[var(--color-surface)] py-2 text-[var(--color-accent)] shadow-sm">
+                <Mail size={13.5} />
                 Paste Email
               </div>
             </div>
 
-            {/* Receipt snippet card */}
-            <div className="rounded-[20px] border border-[var(--color-border)] bg-[var(--color-surface)] p-4 shadow-[var(--shadow-card)]">
+            {/* Tilted receipt email card */}
+            <div className="relative w-[96%] rotate-1 rounded-[20px] border border-[var(--color-border)] bg-[var(--color-surface)] p-4 shadow-[var(--shadow-nav)]">
               <p className="text-[10.5px] font-semibold uppercase tracking-wide text-[var(--color-text-secondary)]">
                 Receipt email
               </p>
-              <p className="mt-1.5 text-[13px] leading-relaxed text-[var(--color-text)]">
-                &ldquo;Thanks for trying Netflix! Your plan renews Dec 21 at $10.99/mo.&rdquo;
+              <p className="mt-1.5 text-[13.5px] leading-snug text-[var(--color-text)]">
+                &ldquo;Thanks for trying Netflix! Renews Dec 21 at $10.99/mo.&rdquo;
               </p>
             </div>
 
-            {/* Auto-fill pill connector */}
-            <div className="flex justify-center">
-              <span className="inline-flex items-center gap-1.5 rounded-full bg-[var(--color-accent)] px-3.5 py-1.5 text-xs font-semibold text-[var(--color-accent-contrast)] shadow-[var(--shadow-fab)]">
-                <Sparkles size={13} />
-                Auto-filled
-              </span>
+            {/* Overlapping Auto-filled connector pill */}
+            <div className="relative z-10 -my-3 inline-flex items-center gap-1.5 rounded-full bg-[var(--color-accent)] px-4 py-2 text-xs font-semibold text-[var(--color-accent-contrast)] shadow-[var(--shadow-fab)]">
+              <Sparkles size={13.5} />
+              Auto-filled
             </div>
 
-            {/* Filled result preview with real Netflix icon + verified link */}
-            <div className="divide-y divide-[var(--color-border)] overflow-hidden rounded-[22px] border border-[var(--color-border)] bg-[var(--color-surface)] shadow-[var(--shadow-card)]">
-              <div className="flex items-center gap-3 px-4 py-3.5">
+            {/* Tilted filled plan card with overlapping + badge */}
+            <div className="relative flex w-full -rotate-1 items-center gap-3 rounded-[22px] border border-[var(--color-border)] bg-[var(--color-surface)] p-4 shadow-[var(--shadow-nav)]">
+              <div className="relative shrink-0">
                 <ServiceAvatar name="Netflix" logoData="preset:netflix" size="md" status="active" />
-                <div className="min-w-0 flex-1">
-                  <p className="text-sm font-semibold">Netflix</p>
-                  <p className="mt-0.5 text-xs text-[var(--color-text-secondary)]">
-                    Monthly · Renews Dec 21
-                  </p>
-                </div>
-                <p className="text-sm font-bold tabular-nums">$10.99</p>
-              </div>
-              <div className="flex items-center justify-between gap-2 px-4 py-2.5 text-xs">
-                <span className="flex items-center gap-1.5 text-[var(--color-text-secondary)]">
-                  <Link2 size={13} />
-                  Cancel Link
-                </span>
-                <span className="truncate font-medium text-[var(--color-accent)]">
-                  netflix.com/cancelplan
+                <span className="absolute -bottom-1 -right-1 flex h-5 w-5 items-center justify-center rounded-full border-2 border-[var(--color-surface)] bg-[var(--color-accent)] text-white">
+                  <Plus size={11} strokeWidth={3} />
                 </span>
               </div>
-            </div>
-
-            {/* Popular icon strip hint */}
-            <div className="flex items-center justify-center gap-2 pt-1">
-              {[
-                { name: "Spotify", logoData: "preset:spotify" },
-                { name: "Google One", logoData: "preset:google-one" },
-                { name: "YouTube", logoData: "preset:youtube" },
-                { name: "Claude", logoData: "preset:claude" },
-                { name: "Discord", logoData: "preset:discord" },
-              ].map((brand) => (
-                <ServiceAvatar
-                  key={brand.name}
-                  name={brand.name}
-                  logoData={brand.logoData}
-                  size="sm"
-                  status="active"
-                />
-              ))}
+              <div className="min-w-0 flex-1">
+                <p className="text-[15px] font-bold">Netflix</p>
+                <p className="text-xs text-[var(--color-text-secondary)]">Renews Dec 21</p>
+              </div>
+              <span className="text-[15px] font-bold tabular-nums">$10.99</span>
             </div>
           </div>
         )}
 
         {step === 3 && (
-          <div className="w-full max-w-[340px] space-y-3">
-            <div className="rounded-[24px] border border-[var(--color-border)] bg-[var(--color-surface)] p-5 shadow-[var(--shadow-card)]">
-              <div className="mb-4 flex flex-col items-center text-center">
-                <div className="flex h-14 w-14 items-center justify-center rounded-2xl bg-[var(--color-success-soft)] text-[var(--color-success)]">
-                  <ShieldCheck size={28} strokeWidth={1.9} aria-hidden="true" />
-                </div>
-                <p className="mt-2.5 text-xs font-semibold uppercase tracking-wide text-[var(--color-success)]">
-                  Local-first privacy
-                </p>
-              </div>
+          <div className="tour-float relative flex w-full max-w-[330px] flex-col items-center py-6">
+            {/* Soft green circular orb */}
+            <div
+              className="absolute left-1/2 top-1/2 h-64 w-64 -translate-x-1/2 -translate-y-1/2 rounded-full bg-[var(--color-success-soft)] opacity-85"
+              aria-hidden="true"
+            />
 
+            <div className="relative w-full -rotate-1 rounded-[24px] border border-[var(--color-border)] bg-[var(--color-surface)] p-5 shadow-[var(--shadow-nav)]">
+              <div className="mb-4 flex justify-center">
+                <div className="flex h-14 w-14 items-center justify-center rounded-full bg-[var(--color-success-soft)] text-[var(--color-success)]">
+                  <ShieldCheck size={28} strokeWidth={2} aria-hidden="true" />
+                </div>
+              </div>
               <div className="divide-y divide-[var(--color-border)]">
-                <div className="flex min-h-[48px] items-center justify-between gap-3 py-2 text-sm font-medium">
+                <div className="flex min-h-[46px] items-center justify-between gap-3 py-2 text-sm font-medium">
                   <span>On-device storage</span>
                   <Check size={18} className="shrink-0 text-[var(--color-success)]" aria-hidden="true" />
                 </div>
-                <div className="flex min-h-[48px] items-center justify-between gap-3 py-2 text-sm font-medium">
-                  <span>Local backup &amp; restore</span>
-                  <Check size={18} className="shrink-0 text-[var(--color-success)]" aria-hidden="true" />
-                </div>
-                <div className="flex min-h-[48px] items-center justify-between gap-3 py-2 text-sm font-medium">
-                  <span className="flex items-center gap-2">
-                    <Palette size={16} className="shrink-0 text-[var(--color-text-secondary)]" aria-hidden="true" />
-                    Themes &amp; currencies
-                  </span>
+                <div className="flex min-h-[46px] items-center justify-between gap-3 py-2 text-sm font-medium">
+                  <span>Google Drive backup</span>
                   <span className="text-xs font-medium text-[var(--color-text-secondary)]">
-                    8 themes
+                    Optional
                   </span>
                 </div>
-                <div className="flex min-h-[52px] items-center justify-between gap-3 py-2 text-sm font-medium">
+                <div className="flex min-h-[50px] items-center justify-between gap-3 py-2 text-sm font-medium">
                   <span className="flex items-center gap-2">
                     <Bell size={16} className="shrink-0 text-[var(--color-accent)]" aria-hidden="true" />
                     Reminders
                   </span>
                   <ToggleSwitch
                     checked={remindersOn}
-                    onChange={(next) => {
-                      triggerHaptic();
-                      setRemindersOn(next);
-                    }}
+                    onChange={setRemindersOn}
                     label="Reminders"
                   />
                 </div>

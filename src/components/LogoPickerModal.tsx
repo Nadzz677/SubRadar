@@ -153,7 +153,7 @@ export function LogoPickerModal({
       onClick={onClose}
     >
       <div
-        className="modal-card-enter flex max-h-[84vh] w-full max-w-md flex-col rounded-t-[24px] border border-[var(--color-border)] bg-[var(--color-surface)] p-4 shadow-[var(--shadow-nav)]"
+        className="modal-card-enter flex h-[76vh] max-h-[680px] w-full max-w-md flex-col rounded-t-[24px] border border-[var(--color-border)] bg-[var(--color-surface)] p-4 shadow-[var(--shadow-nav)]"
         style={{ paddingBottom: "calc(18px + var(--safe-bottom))" }}
         onClick={(e) => e.stopPropagation()}
       >

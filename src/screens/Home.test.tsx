@@ -73,5 +73,7 @@ describe("Home screen", () => {
     fireEvent.click(screen.getByRole("button", { name: "Pie chart view" }));
     expect(screen.getByRole("img", { name: "Spending pie chart" })).toBeInTheDocument();
     expect(screen.getByText("$287.88")).toBeInTheDocument();
+    expect(screen.getByText("71%")).toBeInTheDocument();
+    expect(screen.getByText("29%")).toBeInTheDocument();
   });
 });

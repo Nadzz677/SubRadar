@@ -1,4 +1,5 @@
 import { describe, expect, it } from "vitest";
+import { assignDistinctColors, contrastInkForHex } from "../data/servicePresets";
 import {
   addDaysToIsoDate,
   calculateSpendingShares,
@@ -145,6 +146,18 @@ describe("date, reminder, and URL helpers", () => {
     expect(shares[0].percent).toBe(71);
     expect(shares[1].name).toBe("Spotify");
     expect(shares[1].percent).toBe(29);
+  });
+
+  it("assigns distinct colors to similar blue services and chooses readable slice ink", () => {
+    const colors = assignDistinctColors([
+      { name: "Google AI Pro", logoData: "preset:google-one" },
+      { name: "Microsoft OneDrive", logoData: "preset:icloud" },
+      { name: "Spotify", logoData: "preset:spotify" },
+    ]);
+    expect(colors[0]).not.toBe(colors[1]);
+    expect(colors[2]).toBe("#1ED760");
+    expect(contrastInkForHex("#111827")).toBe("#FFFFFF");
+    expect(contrastInkForHex("#FEF3C7")).toBe("#111827");
   });
 
   it("formats custom reminder offsets and enforces https:// URLs", () => {

@@ -2,7 +2,7 @@ import { useState } from "react";
 import { BarChart3, ChevronRight, PieChart } from "lucide-react";
 import { SubRadarLogo } from "../components/SubRadarLogo";
 import { ServiceAvatar } from "../components/ServiceAvatar";
-import { getPlanColor } from "../data/servicePresets";
+import { assignDistinctColors, contrastInkForHex } from "../data/servicePresets";
 import {
   calculateSpendingShares,
   calculateSpendingTotals,
@@ -25,12 +25,43 @@ interface HomeProps {
   onAddPlan: () => void;
 }
 
-interface BarSegment {
+interface ChartSegment {
   key: string;
   label: string;
   amountCents: number;
   percent: number;
   color: string;
+}
+
+function polarToCartesian(cx: number, cy: number, r: number, angleDeg: number) {
+  const rad = ((angleDeg - 90) * Math.PI) / 180;
+  return {
+    x: cx + r * Math.cos(rad),
+    y: cy + r * Math.sin(rad),
+  };
+}
+
+function describeDonutArc(
+  cx: number,
+  cy: number,
+  outerR: number,
+  innerR: number,
+  startDeg: number,
+  endDeg: number
+): string {
+  const outerStart = polarToCartesian(cx, cy, outerR, endDeg);
+  const outerEnd = polarToCartesian(cx, cy, outerR, startDeg);
+  const innerStart = polarToCartesian(cx, cy, innerR, startDeg);
+  const innerEnd = polarToCartesian(cx, cy, innerR, endDeg);
+  const largeArc = endDeg - startDeg > 180 ? 1 : 0;
+
+  return [
+    `M ${outerStart.x.toFixed(2)} ${outerStart.y.toFixed(2)}`,
+    `A ${outerR} ${outerR} 0 ${largeArc} 0 ${outerEnd.x.toFixed(2)} ${outerEnd.y.toFixed(2)}`,
+    `L ${innerStart.x.toFixed(2)} ${innerStart.y.toFixed(2)}`,
+    `A ${innerR} ${innerR} 0 ${largeArc} 1 ${innerEnd.x.toFixed(2)} ${innerEnd.y.toFixed(2)}`,
+    "Z",
+  ].join(" ");
 }
 
 function SpendingDonut({
@@ -39,55 +70,114 @@ function SpendingDonut({
   selectedKey,
   onSelect,
 }: {
-  segments: BarSegment[];
+  segments: ChartSegment[];
   totalCents: number;
   selectedKey: string | null;
   onSelect: (key: string) => void;
 }) {
-  const radius = 38;
-  const circumference = 2 * Math.PI * radius;
-  let offsetAccum = 0;
+  const cx = 100;
+  const cy = 100;
+  const baseOuterR = 86;
+  const innerR = 49;
+  const labelR = (baseOuterR + innerR) / 2;
+
+  // Handle single-plan 100% ring cleanly (360° SVG arcs collapse start/end points).
+  if (segments.length === 1) {
+    const only = segments[0];
+    const ink = contrastInkForHex(only.color);
+    return (
+      <svg
+        viewBox="0 0 200 200"
+        className="h-[184px] w-[184px] shrink-0"
+        role="img"
+        aria-label="Spending pie chart"
+      >
+        <circle
+          cx={cx}
+          cy={cy}
+          r={(baseOuterR + innerR) / 2}
+          fill="none"
+          stroke={only.color}
+          strokeWidth={baseOuterR - innerR}
+          className="cursor-pointer"
+          onClick={() => onSelect(only.key)}
+        />
+        <text
+          x={cx}
+          y={cy - labelR}
+          textAnchor="middle"
+          dominantBaseline="central"
+          fill={ink}
+          fontSize="12"
+          fontWeight="700"
+          className="pointer-events-none select-none"
+        >
+          100%
+        </text>
+      </svg>
+    );
+  }
+
+  let currentAngle = 0;
+  const arcs = segments.map((seg) => {
+    const sweep = totalCents > 0 ? (seg.amountCents / totalCents) * 360 : 0;
+    const startAngle = currentAngle;
+    const endAngle = currentAngle + sweep;
+    currentAngle = endAngle;
+    const midAngle = (startAngle + endAngle) / 2;
+    const isSelected = selectedKey === seg.key;
+    const outerR = isSelected ? baseOuterR + 4 : baseOuterR;
+    const labelPos = polarToCartesian(cx, cy, isSelected ? labelR + 2 : labelR, midAngle);
+
+    return {
+      seg,
+      path: describeDonutArc(cx, cy, outerR, innerR, startAngle, endAngle),
+      labelPos,
+      showLabel: seg.percent >= 8,
+      ink: contrastInkForHex(seg.color),
+      isSelected,
+    };
+  });
 
   return (
     <svg
-      viewBox="0 0 100 100"
-      className="h-[104px] w-[104px] shrink-0 -rotate-90"
+      viewBox="0 0 200 200"
+      className="h-[184px] w-[184px] shrink-0"
       role="img"
       aria-label="Spending pie chart"
     >
-      <circle
-        cx="50"
-        cy="50"
-        r={radius}
-        fill="none"
-        stroke="rgba(255,255,255,0.2)"
-        strokeWidth="15"
-      />
-      {segments.map((seg) => {
-        const fraction = totalCents > 0 ? seg.amountCents / totalCents : 0;
-        const dash = fraction * circumference;
-        const gap = segments.length > 1 ? 1.5 : 0;
-        const dashArray = `${Math.max(0.5, dash - gap)} ${circumference}`;
-        const dashOffset = -offsetAccum;
-        offsetAccum += dash;
-        const isSelected = selectedKey === seg.key;
-
-        return (
-          <circle
-            key={seg.key}
-            cx="50"
-            cy="50"
-            r={radius}
-            fill="none"
-            stroke={seg.color}
-            strokeWidth={isSelected ? 18 : 15}
-            strokeDasharray={dashArray}
-            strokeDashoffset={dashOffset}
-            className="cursor-pointer transition-all duration-200"
-            onClick={() => onSelect(seg.key)}
-          />
-        );
-      })}
+      {arcs.map(({ seg, path, isSelected }) => (
+        <path
+          key={seg.key}
+          d={path}
+          fill={seg.color}
+          stroke="var(--color-surface)"
+          strokeWidth="2.5"
+          strokeLinejoin="round"
+          className="cursor-pointer transition-opacity duration-200"
+          style={{
+            opacity: selectedKey && !isSelected ? 0.55 : 1,
+          }}
+          onClick={() => onSelect(seg.key)}
+        />
+      ))}
+      {arcs.map(({ seg, labelPos, showLabel, ink }) =>
+        showLabel ? (
+          <text
+            key={`lbl-${seg.key}`}
+            x={labelPos.x.toFixed(1)}
+            y={labelPos.y.toFixed(1)}
+            textAnchor="middle"
+            dominantBaseline="central"
+            fill={ink}
+            fontSize="11.5"
+            fontWeight="700"
+            className="pointer-events-none select-none tabular-nums"
+          >
+            {seg.percent}%
+          </text>
+        ) : null
+      )}
     </svg>
   );
 }
@@ -118,30 +208,35 @@ export function Home({
 
   const nextDuePlan = comingUpNext[0] ?? null;
 
-  const segments: BarSegment[] = (() => {
-    const mapped = shares.map((item) => ({
+  const segments: ChartSegment[] = (() => {
+    const rawItems =
+      shares.length <= 4
+        ? shares
+        : [
+            ...shares.slice(0, 3),
+            {
+              planId: "other",
+              name: "Other",
+              logoData: null,
+              monthlyCents: shares.slice(3).reduce((sum, item) => sum + item.monthlyCents, 0),
+              percent: Math.round(
+                (shares.slice(3).reduce((sum, item) => sum + item.monthlyCents, 0) * 100) /
+                  shares.reduce((sum, item) => sum + item.monthlyCents, 0)
+              ),
+            },
+          ];
+
+    const distinctColors = assignDistinctColors(
+      rawItems.map((item) => ({ name: item.name, logoData: item.logoData }))
+    );
+
+    return rawItems.map((item, idx) => ({
       key: item.planId,
       label: item.name,
       amountCents: item.monthlyCents * multiplier,
       percent: item.percent,
-      color: getPlanColor(item.name, item.logoData),
+      color: item.planId === "other" ? "#94A3B8" : distinctColors[idx],
     }));
-    if (mapped.length <= 4) return mapped;
-
-    const top = mapped.slice(0, 3);
-    const rest = mapped.slice(3);
-    const otherCents = rest.reduce((sum, item) => sum + item.amountCents, 0);
-    const grandTotal = mapped.reduce((sum, item) => sum + item.amountCents, 0);
-    return [
-      ...top,
-      {
-        key: "other",
-        label: "Other",
-        amountCents: otherCents,
-        percent: grandTotal > 0 ? Math.round((otherCents * 100) / grandTotal) : 0,
-        color: "rgba(255, 255, 255, 0.55)",
-      },
-    ];
   })();
 
   const totalBarCents = segments.reduce((sum, seg) => sum + seg.amountCents, 0);
@@ -164,51 +259,17 @@ export function Home({
         <h1 className="text-[22px] font-bold tracking-tight">SubRadar</h1>
       </header>
 
-      {/* Style A — Interactive Bold Accent Hero Card */}
-      <div
-        className="relative overflow-hidden rounded-[24px] p-5 shadow-[var(--shadow-fab)]"
-        style={{
-          background:
-            "linear-gradient(135deg, var(--color-accent) 0%, var(--color-accent-hover) 100%)",
-          color: "var(--color-accent-contrast)",
-        }}
-      >
-        <div
-          className="pointer-events-none absolute -right-10 -top-12 h-36 w-36 rounded-full"
-          style={{
-            background:
-              "radial-gradient(circle, color-mix(in srgb, var(--color-accent-contrast) 18%, transparent) 0%, transparent 70%)",
-          }}
-          aria-hidden="true"
-        />
+      {/* Option 1 — Refined Editorial Surface Hero Card */}
+      <div className="rounded-[24px] border border-[var(--color-border)] bg-[var(--color-surface)] p-5 shadow-[var(--shadow-card)]">
+        <div className="space-y-4">
+          {/* Single clean header row with unified control pill */}
+          <div className="flex items-center justify-between gap-2">
+            <p className="text-xs font-semibold uppercase tracking-wider text-[var(--color-text-secondary)]">
+              {period === "yearly" ? "Yearly spending" : "Monthly spending"}
+            </p>
 
-        <div className="relative space-y-4">
-          {/* Header + Period/Chart Controls */}
-          <div className="flex items-start justify-between gap-2">
-            <div className="min-w-0">
-              <p
-                className="text-xs font-medium tracking-wide"
-                style={{
-                  color: "color-mix(in srgb, var(--color-accent-contrast) 80%, transparent)",
-                }}
-              >
-                {period === "yearly" ? "Yearly spending" : "Monthly spending"}
-              </p>
-              <p className="mt-1 text-[38px] font-bold leading-none tracking-tight tabular-nums">
-                {formatCents(displayTotalCents, settings.currency)}
-              </p>
-            </div>
-
-            <div className="flex shrink-0 flex-col items-end gap-1.5">
-              <div
-                role="group"
-                aria-label="Spending period"
-                className="inline-flex rounded-full p-0.5 text-[11px] font-semibold"
-                style={{
-                  backgroundColor:
-                    "color-mix(in srgb, var(--color-accent-contrast) 16%, transparent)",
-                }}
-              >
+            <div className="inline-flex items-center rounded-full bg-[var(--color-surface-muted)] p-0.5">
+              <div role="group" aria-label="Spending period" className="inline-flex">
                 {(["monthly", "yearly"] as SpendPeriod[]).map((opt) => {
                   const active = period === opt;
                   return (
@@ -217,15 +278,11 @@ export function Home({
                       type="button"
                       aria-pressed={active}
                       onClick={() => setPeriod(opt)}
-                      className="min-h-[28px] rounded-full px-2.5 transition-colors"
-                      style={
+                      className={`min-h-[28px] rounded-full px-2.5 text-[11px] font-semibold transition-colors ${
                         active
-                          ? {
-                              backgroundColor: "var(--color-accent-contrast)",
-                              color: "var(--color-accent)",
-                            }
-                          : { color: "var(--color-accent-contrast)" }
-                      }
+                          ? "bg-[var(--color-surface)] text-[var(--color-text)] shadow-sm"
+                          : "text-[var(--color-text-secondary)]"
+                      }`}
                     >
                       {opt === "monthly" ? "Mo" : "Yr"}
                     </button>
@@ -234,133 +291,130 @@ export function Home({
               </div>
 
               {segments.length > 0 && (
-                <div
-                  role="group"
-                  aria-label="Chart view"
-                  className="inline-flex rounded-full p-0.5"
-                  style={{
-                    backgroundColor:
-                      "color-mix(in srgb, var(--color-accent-contrast) 16%, transparent)",
-                  }}
-                >
-                  <button
-                    type="button"
-                    aria-label="Bar chart view"
-                    aria-pressed={chartMode === "bar"}
-                    onClick={() => setChartMode("bar")}
-                    className="flex h-[26px] w-7 items-center justify-center rounded-full transition-colors"
-                    style={
-                      chartMode === "bar"
-                        ? {
-                            backgroundColor: "var(--color-accent-contrast)",
-                            color: "var(--color-accent)",
-                          }
-                        : { color: "var(--color-accent-contrast)" }
-                    }
-                  >
-                    <BarChart3 size={13} />
-                  </button>
-                  <button
-                    type="button"
-                    aria-label="Pie chart view"
-                    aria-pressed={chartMode === "pie"}
-                    onClick={() => setChartMode("pie")}
-                    className="flex h-[26px] w-7 items-center justify-center rounded-full transition-colors"
-                    style={
-                      chartMode === "pie"
-                        ? {
-                            backgroundColor: "var(--color-accent-contrast)",
-                            color: "var(--color-accent)",
-                          }
-                        : { color: "var(--color-accent-contrast)" }
-                    }
-                  >
-                    <PieChart size={13} />
-                  </button>
-                </div>
+                <>
+                  <span
+                    className="mx-1 h-4 w-px bg-[var(--color-border)]"
+                    aria-hidden="true"
+                  />
+                  <div role="group" aria-label="Chart view" className="inline-flex">
+                    <button
+                      type="button"
+                      aria-label="Bar chart view"
+                      aria-pressed={chartMode === "bar"}
+                      onClick={() => setChartMode("bar")}
+                      className={`flex h-[28px] w-7 items-center justify-center rounded-full transition-colors ${
+                        chartMode === "bar"
+                          ? "bg-[var(--color-surface)] text-[var(--color-accent)] shadow-sm"
+                          : "text-[var(--color-text-secondary)]"
+                      }`}
+                    >
+                      <BarChart3 size={13.5} />
+                    </button>
+                    <button
+                      type="button"
+                      aria-label="Pie chart view"
+                      aria-pressed={chartMode === "pie"}
+                      onClick={() => setChartMode("pie")}
+                      className={`flex h-[28px] w-7 items-center justify-center rounded-full transition-colors ${
+                        chartMode === "pie"
+                          ? "bg-[var(--color-surface)] text-[var(--color-accent)] shadow-sm"
+                          : "text-[var(--color-text-secondary)]"
+                      }`}
+                    >
+                      <PieChart size={13.5} />
+                    </button>
+                  </div>
+                </>
               )}
             </div>
           </div>
 
-          {totals.endingSoonTrialsCount > 0 && (
-            <div>
-              <span
-                className="inline-flex rounded-full px-2.5 py-0.5 text-[11px] font-semibold"
-                style={{
-                  backgroundColor: "var(--color-trial-soft)",
-                  color: "var(--color-trial-text)",
-                }}
-              >
+          {/* Primary metric readout */}
+          <div className="flex flex-wrap items-baseline justify-between gap-2">
+            <p className="text-[40px] font-bold leading-none tracking-tight text-[var(--color-text)] tabular-nums">
+              {formatCents(displayTotalCents, settings.currency)}
+            </p>
+            {totals.endingSoonTrialsCount > 0 && (
+              <span className="shrink-0 rounded-full bg-[var(--color-trial-soft)] px-2.5 py-1 text-[11px] font-semibold text-[var(--color-trial-text)]">
                 {totals.endingSoonTrialsCount}{" "}
-                {totals.endingSoonTrialsCount === 1 ? "trial" : "trials"} ending soon
+                {totals.endingSoonTrialsCount === 1 ? "trial" : "trials"} ending
               </span>
-            </div>
-          )}
+            )}
+          </div>
 
+          {/* Breakdown chart: Bar or Big Seamless Donut */}
           {segments.length > 0 && totalBarCents > 0 && (
             chartMode === "bar" ? (
-              <div className="space-y-2">
+              <div className="space-y-3 pt-1">
                 <div
-                  className="flex h-2 w-full overflow-hidden rounded-full p-[1px]"
-                  style={{
-                    backgroundColor:
-                      "color-mix(in srgb, var(--color-accent-contrast) 22%, transparent)",
-                  }}
+                  className="flex h-2.5 w-full overflow-hidden rounded-full bg-[var(--color-surface-muted)]"
                   aria-label="Spending breakdown"
                 >
                   {segments.map((seg) => (
                     <span
                       key={seg.key}
-                      className="h-full first:rounded-l-full last:rounded-r-full"
+                      className="h-full border-r-2 border-[var(--color-surface)] last:border-r-0"
                       style={{
                         width: `${Math.max(4, Math.round((seg.amountCents * 100) / totalBarCents))}%`,
                         backgroundColor: seg.color,
-                        boxShadow: "0 0 0 1px rgba(255, 255, 255, 0.35) inset",
                       }}
                     />
                   ))}
                 </div>
-                <div className="flex flex-wrap gap-x-3 gap-y-1">
+                <div className="flex flex-wrap gap-x-4 gap-y-1.5">
                   {segments.map((seg) => (
                     <span
                       key={seg.key}
-                      className="inline-flex items-center gap-1.5 text-[11px] font-medium"
-                      style={{
-                        color:
-                          "color-mix(in srgb, var(--color-accent-contrast) 88%, transparent)",
-                      }}
+                      className="inline-flex items-center gap-1.5 text-xs font-medium text-[var(--color-text-secondary)]"
                     >
                       <span
-                        className="h-2 w-2 shrink-0 rounded-full ring-1 ring-white/40"
+                        className="h-2.5 w-2.5 shrink-0 rounded-full"
                         style={{ backgroundColor: seg.color }}
                         aria-hidden="true"
                       />
-                      <span className="max-w-[110px] truncate">{seg.label}</span>
-                      <span className="tabular-nums opacity-80">{seg.percent}%</span>
+                      <span className="max-w-[125px] truncate text-[var(--color-text)]">
+                        {seg.label}
+                      </span>
+                      <span className="tabular-nums">{seg.percent}%</span>
                     </span>
                   ))}
                 </div>
               </div>
             ) : (
-              <div className="flex items-center gap-4 pt-1">
-                <div className="relative flex items-center justify-center">
-                  <SpendingDonut
-                    segments={segments}
-                    totalCents={totalBarCents}
-                    selectedKey={selectedSliceKey}
-                    onSelect={handleSliceToggle}
-                  />
-                  <div className="pointer-events-none absolute inset-0 flex flex-col items-center justify-center text-center">
-                    <span className="text-xs font-bold tabular-nums leading-tight">
-                      {selectedSegment ? `${selectedSegment.percent}%` : `${segments.length}`}
-                    </span>
-                    <span className="max-w-[54px] truncate text-[9px] opacity-80">
-                      {selectedSegment ? selectedSegment.label : "plans"}
-                    </span>
+              <div className="space-y-4 pt-1">
+                <div className="flex justify-center">
+                  <div className="relative flex items-center justify-center">
+                    <SpendingDonut
+                      segments={segments}
+                      totalCents={totalBarCents}
+                      selectedKey={selectedSliceKey}
+                      onSelect={handleSliceToggle}
+                    />
+                    <div className="pointer-events-none absolute inset-0 flex flex-col items-center justify-center px-10 text-center">
+                      {selectedSegment ? (
+                        <>
+                          <span className="max-w-[80px] truncate text-[11px] font-medium text-[var(--color-text-secondary)]">
+                            {selectedSegment.label}
+                          </span>
+                          <span className="mt-0.5 text-sm font-bold text-[var(--color-text)] tabular-nums">
+                            {formatCents(selectedSegment.amountCents, settings.currency)}
+                          </span>
+                        </>
+                      ) : (
+                        <>
+                          <span className="text-[11px] font-medium text-[var(--color-text-secondary)]">
+                            {period === "yearly" ? "Per year" : "Per month"}
+                          </span>
+                          <span className="mt-0.5 text-sm font-bold text-[var(--color-text)] tabular-nums">
+                            {formatCents(displayTotalCents, settings.currency)}
+                          </span>
+                        </>
+                      )}
+                    </div>
                   </div>
                 </div>
 
-                <div className="min-w-0 flex-1 space-y-1.5">
+                <div className="grid grid-cols-2 gap-2">
                   {segments.map((seg) => {
                     const active = selectedSliceKey === seg.key;
                     return (
@@ -368,19 +422,23 @@ export function Home({
                         key={seg.key}
                         type="button"
                         onClick={() => handleSliceToggle(seg.key)}
-                        className={`flex w-full items-center justify-between gap-2 rounded-lg px-2 py-1 text-left text-[11.5px] transition-colors ${
-                          active ? "bg-white/15" : ""
+                        className={`flex items-center justify-between gap-2 rounded-xl border px-2.5 py-2 text-left transition-colors ${
+                          active
+                            ? "border-[var(--color-accent)] bg-[var(--color-accent-soft)]"
+                            : "border-[var(--color-border)] bg-[var(--color-bg)]"
                         }`}
                       >
                         <span className="flex min-w-0 items-center gap-1.5">
                           <span
-                            className="h-2.5 w-2.5 shrink-0 rounded-full ring-1 ring-white/50"
+                            className="h-2.5 w-2.5 shrink-0 rounded-full"
                             style={{ backgroundColor: seg.color }}
                             aria-hidden="true"
                           />
-                          <span className="truncate font-medium">{seg.label}</span>
+                          <span className="truncate text-xs font-medium text-[var(--color-text)]">
+                            {seg.label}
+                          </span>
                         </span>
-                        <span className="shrink-0 font-semibold tabular-nums opacity-90">
+                        <span className="shrink-0 text-[11px] font-semibold text-[var(--color-text-secondary)] tabular-nums">
                           {formatCents(seg.amountCents, settings.currency)}
                         </span>
                       </button>
@@ -391,65 +449,36 @@ export function Home({
             )
           )}
 
-          <div
-            className="grid grid-cols-3 gap-2 border-t pt-3"
-            style={{
-              borderColor:
-                "color-mix(in srgb, var(--color-accent-contrast) 18%, transparent)",
-            }}
-          >
+          {/* Crisp hairline summary strip */}
+          <div className="grid grid-cols-3 gap-2 border-t border-[var(--color-border)] pt-3.5">
             <div>
-              <p
-                className="text-[11px]"
-                style={{
-                  color:
-                    "color-mix(in srgb, var(--color-accent-contrast) 72%, transparent)",
-                }}
-              >
+              <p className="text-[11px] font-medium text-[var(--color-text-secondary)]">
                 {secondaryTotalLabel}
               </p>
-              <p className="mt-0.5 text-sm font-semibold tabular-nums">
+              <p className="mt-0.5 text-sm font-semibold text-[var(--color-text)] tabular-nums">
                 {formatCents(secondaryTotalCents, settings.currency)}
               </p>
             </div>
             <div>
-              <p
-                className="text-[11px]"
-                style={{
-                  color:
-                    "color-mix(in srgb, var(--color-accent-contrast) 72%, transparent)",
-                }}
-              >
+              <p className="text-[11px] font-medium text-[var(--color-text-secondary)]">
                 Active
               </p>
-              <p className="mt-0.5 text-sm font-semibold tabular-nums">
+              <p className="mt-0.5 text-sm font-semibold text-[var(--color-text)] tabular-nums">
                 {totals.activeCount} {totals.activeCount === 1 ? "plan" : "plans"}
               </p>
             </div>
             <div>
-              <p
-                className="text-[11px]"
-                style={{
-                  color:
-                    "color-mix(in srgb, var(--color-accent-contrast) 72%, transparent)",
-                }}
-              >
+              <p className="text-[11px] font-medium text-[var(--color-text-secondary)]">
                 Next
               </p>
-              <p className="mt-0.5 text-sm font-semibold">
+              <p className="mt-0.5 text-sm font-semibold text-[var(--color-text)]">
                 {nextDuePlan ? formatShortDate(nextDuePlan.nextChargeDate) : "—"}
               </p>
             </div>
           </div>
 
           {totals.otherCurrencyCount > 0 && (
-            <p
-              className="text-[11px]"
-              style={{
-                color:
-                  "color-mix(in srgb, var(--color-accent-contrast) 78%, transparent)",
-              }}
-            >
+            <p className="text-[11px] text-[var(--color-text-secondary)]">
               {totals.otherCurrencyCount} active{" "}
               {totals.otherCurrencyCount === 1 ? "plan uses" : "plans use"} another currency.
             </p>

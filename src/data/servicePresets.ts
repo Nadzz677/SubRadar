@@ -144,13 +144,31 @@ export function getPresetByLogoData(logoData?: string | null): ServiceLogoPreset
 }
 
 const FALLBACK_CHART_COLORS = [
-  "#60A5FA",
-  "#34D399",
-  "#FBBF24",
-  "#F472B6",
-  "#A78BFA",
-  "#38BDF8",
+  "#6366F1",
+  "#14B8A6",
+  "#F59E0B",
+  "#EC4899",
+  "#0EA5E9",
+  "#10B981",
+  "#F97316",
+  "#8B5CF6",
+  "#EF4444",
 ] as const;
+
+function parseHexRgb(hex: string): [number, number, number] {
+  const clean = hex.replace("#", "").trim();
+  const full = clean.length === 3
+    ? clean.split("").map((c) => c + c).join("")
+    : clean.padEnd(6, "0").slice(0, 6);
+  const num = Number.parseInt(full, 16);
+  return [(num >> 16) & 255, (num >> 8) & 255, num & 255];
+}
+
+function colorDistance(a: string, b: string): number {
+  const [r1, g1, b1] = parseHexRgb(a);
+  const [r2, g2, b2] = parseHexRgb(b);
+  return Math.sqrt((r1 - r2) ** 2 + (g1 - g2) ** 2 + (b1 - b2) ** 2);
+}
 
 /** Returns a crisp display color for a plan's share bar segment. */
 export function getPlanColor(name: string, logoData?: string | null): string {
@@ -163,4 +181,48 @@ export function getPlanColor(name: string, logoData?: string | null): string {
   }
   const index = Math.abs(hash) % FALLBACK_CHART_COLORS.length;
   return FALLBACK_CHART_COLORS[index];
+}
+
+/** Ensures chart slices always have visually distinct colors even for similar brands. */
+export function assignDistinctColors(
+  items: { name: string; logoData?: string | null }[]
+): string[] {
+  const result: (string | null)[] = Array(items.length).fill(null);
+  const used: string[] = [];
+
+  // Pass 1: preserve distinct preferred brand colors first so collisions don't displace them.
+  items.forEach((item, idx) => {
+    const preferred = getPlanColor(item.name, item.logoData);
+    const tooClose = used.some((existing) => colorDistance(existing, preferred) < 90);
+    if (!tooClose) {
+      result[idx] = preferred;
+      used.push(preferred);
+    }
+  });
+
+  // Pass 2: assign harmonious fallback colors to colliding items, avoiding all used hues.
+  items.forEach((item, idx) => {
+    if (result[idx] !== null) return;
+    const preferred = getPlanColor(item.name, item.logoData);
+    const candidate =
+      FALLBACK_CHART_COLORS.find((paletteColor) =>
+        used.every((existing) => colorDistance(existing, paletteColor) >= 90)
+      ) ??
+      FALLBACK_CHART_COLORS.find((paletteColor) => !used.includes(paletteColor)) ??
+      preferred;
+    result[idx] = candidate;
+    used.push(candidate);
+  });
+
+  return result as string[];
+}
+
+/** Returns crisp white or dark ink for percentage labels placed inside a chart slice. */
+export function contrastInkForHex(hex: string): "#FFFFFF" | "#111827" {
+  const [r, g, b] = parseHexRgb(hex).map((c) => {
+    const s = c / 255;
+    return s <= 0.03928 ? s / 12.92 : ((s + 0.055) / 1.055) ** 2.4;
+  });
+  const luminance = 0.2126 * r + 0.7152 * g + 0.0722 * b;
+  return luminance > 0.42 ? "#111827" : "#FFFFFF";
 }

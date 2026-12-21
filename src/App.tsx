@@ -11,6 +11,7 @@ import {
   getPlans,
   getSettings,
   importBackup as invokeImportBackup,
+  importBackupJson as invokeImportBackupJson,
   isTauriRuntime,
   markCanceled as invokeMarkCanceled,
   parseReceiptEmail as invokeParseReceiptEmail,
@@ -18,6 +19,15 @@ import {
   updateSettings as invokeUpdateSettings,
   upsertPlan as invokeUpsertPlan,
 } from "./lib/commands";
+import {
+  downloadBackupFromGoogleDrive,
+  EMPTY_GOOGLE_STATUS,
+  readGoogleAuthStatus,
+  signInWithGoogle,
+  signOutFromGoogle,
+  uploadBackupToGoogleDrive,
+  type GoogleAuthStatus,
+} from "./lib/googleDrive";
 import { syncSystemBars, triggerHaptic } from "./lib/native";
 import {
   cancelReminderForPlan,
@@ -110,6 +120,9 @@ export function App() {
   const [selectedPlanId, setSelectedPlanId] = useState<string | null>(null);
   const [editingPlan, setEditingPlan] = useState<Plan | null>(null);
   const [showExitConfirm, setShowExitConfirm] = useState(false);
+  const [googleStatus, setGoogleStatus] = useState<GoogleAuthStatus>(() =>
+    readGoogleAuthStatus()
+  );
   const [toast, setToast] = useState<string | null>(null);
   const lastThemeRef = useRef(settings.theme);
 
@@ -467,6 +480,42 @@ export function App() {
     }
   };
 
+  const handleGoogleSignIn = async () => {
+    const status = await signInWithGoogle();
+    setGoogleStatus(status);
+  };
+
+  const handleGoogleSyncNow = async () => {
+    const payload = await handleExportBackup();
+    const status = await uploadBackupToGoogleDrive(JSON.stringify(payload));
+    setGoogleStatus(status);
+  };
+
+  const handleGoogleRestore = async () => {
+    const { backupJson, status } = await downloadBackupFromGoogleDrive();
+    if (isTauriRuntime()) {
+      await invokeImportBackupJson(backupJson);
+      const [nextSettings, nextPlans, nextAlerts] = await Promise.all([
+        getSettings(),
+        getPlans(),
+        getAlertHistory(),
+      ]);
+      setSettings(nextSettings);
+      setPlans(nextPlans);
+      setAlertHistory(nextAlerts);
+      await rescheduleAllReminders(nextPlans, nextSettings);
+    } else {
+      const parsed = JSON.parse(backupJson) as BackupPayload;
+      await handleImportBackup(parsed);
+    }
+    setGoogleStatus(status);
+  };
+
+  const handleGoogleSignOut = async () => {
+    const status = await signOutFromGoogle();
+    setGoogleStatus(status ?? EMPTY_GOOGLE_STATUS);
+  };
+
   const selectedPlan = plans.find((p) => p.id === selectedPlanId) ?? null;
   const pendingAlertCount = plans.filter((plan) => {
     if (plan.status === "canceled" || !plan.reminderEnabled) return false;
@@ -566,6 +615,11 @@ export function App() {
             onReplayTour={() => setRoute("welcome")}
             onExportBackup={handleExportBackup}
             onImportBackup={handleImportBackup}
+            googleStatus={googleStatus}
+            onGoogleSignIn={handleGoogleSignIn}
+            onGoogleSyncNow={handleGoogleSyncNow}
+            onGoogleRestore={handleGoogleRestore}
+            onGoogleSignOut={handleGoogleSignOut}
           />
         )}
       </main>

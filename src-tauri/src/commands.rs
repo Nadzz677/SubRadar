@@ -108,3 +108,9 @@ pub fn import_backup(db: State<'_, DbState>, payload: BackupPayload) -> Result<(
     let conn = lock_db(&db)?;
     db::import_backup(&conn, payload)
 }
+
+#[tauri::command]
+pub fn import_backup_json(db: State<'_, DbState>, raw_json: String) -> Result<(), String> {
+    let conn = lock_db(&db)?;
+    db::import_backup_json(&conn, &raw_json)
+}

@@ -18,6 +18,7 @@ import {
   sanitizePriceInput,
   todayIsoLocal,
   validateHttpsUrl,
+  validateImageMagicBytes,
   type AppSettings,
   type BillingCycle,
   type Currency,
@@ -105,7 +106,7 @@ export function AddPlan({
     }
   };
 
-  const handleLogoPick = (event: ChangeEvent<HTMLInputElement>) => {
+  const handleLogoPick = async (event: ChangeEvent<HTMLInputElement>) => {
     setError(null);
     const file = event.target.files?.[0];
     if (!file) return;
@@ -115,6 +116,17 @@ export function AddPlan({
     }
     if (file.size > MAX_LOGO_BYTES) {
       setError("Please pick an image smaller than 512 KB.");
+      return;
+    }
+
+    try {
+      const headerBuf = await file.slice(0, 12).arrayBuffer();
+      if (!validateImageMagicBytes(headerBuf, file.type)) {
+        setError("That file does not look like a valid PNG, JPEG, or WebP image.");
+        return;
+      }
+    } catch {
+      setError("Could not verify that image. Please try another one.");
       return;
     }
 

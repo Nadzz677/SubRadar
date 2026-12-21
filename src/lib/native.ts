@@ -4,6 +4,11 @@ declare global {
       exitApp: () => void;
       setSystemBarTheme?: (isLight: boolean) => void;
       hapticTick?: () => void;
+      getGoogleAuthStatus?: () => string;
+      startGoogleSignIn?: (clientId: string) => void;
+      uploadDriveBackup?: (requestId: string, backupJson: string) => void;
+      downloadDriveBackup?: (requestId: string) => void;
+      signOutGoogle?: (requestId: string) => void;
     };
   }
 }

@@ -291,17 +291,62 @@ export function validateHttpsUrl(raw: string): string | null {
   const trimmed = raw.trim();
   if (!trimmed) return null;
   if (trimmed.length > 2048) return "Cancel link is too long.";
+  if (/[\u0000-\u001F\u007F]/.test(trimmed) || /\s/.test(trimmed)) {
+    return "Cancel link cannot contain spaces or control characters.";
+  }
   if (!trimmed.startsWith("https://")) return "Cancel link must start with https://.";
-  if (/\s/.test(trimmed)) return "Cancel link cannot contain spaces.";
   try {
     const parsed = new URL(trimmed);
-    if (parsed.protocol !== "https:" || !parsed.hostname.includes(".")) {
+    if (parsed.username || parsed.password) {
+      return "Cancel link cannot include embedded credentials.";
+    }
+    if (
+      parsed.protocol !== "https:" ||
+      !parsed.hostname.includes(".") ||
+      parsed.hostname.startsWith(".") ||
+      parsed.hostname.endsWith(".")
+    ) {
       return "Please enter a valid https:// web address.";
     }
   } catch {
     return "Please enter a valid https:// web address.";
   }
   return null;
+}
+
+/** Verifies uploaded logo file magic bytes match its declared PNG, JPEG, or WebP MIME type. */
+export function validateImageMagicBytes(buffer: ArrayBuffer, mimeType: string): boolean {
+  const bytes = new Uint8Array(buffer);
+  if (mimeType === "image/png") {
+    return (
+      bytes.length >= 8 &&
+      bytes[0] === 0x89 &&
+      bytes[1] === 0x50 &&
+      bytes[2] === 0x4e &&
+      bytes[3] === 0x47 &&
+      bytes[4] === 0x0d &&
+      bytes[5] === 0x0a &&
+      bytes[6] === 0x1a &&
+      bytes[7] === 0x0a
+    );
+  }
+  if (mimeType === "image/jpeg") {
+    return bytes.length >= 3 && bytes[0] === 0xff && bytes[1] === 0xd8 && bytes[2] === 0xff;
+  }
+  if (mimeType === "image/webp") {
+    return (
+      bytes.length >= 12 &&
+      bytes[0] === 0x52 &&
+      bytes[1] === 0x49 &&
+      bytes[2] === 0x46 &&
+      bytes[3] === 0x46 &&
+      bytes[8] === 0x57 &&
+      bytes[9] === 0x45 &&
+      bytes[10] === 0x42 &&
+      bytes[11] === 0x50
+    );
+  }
+  return false;
 }
 
 export function todayIsoLocal(now: Date = new Date()): string {

@@ -70,3 +70,7 @@ export function exportBackup(): Promise<BackupPayload> {
 export function importBackup(payload: BackupPayload): Promise<void> {
   return invoke<void>("import_backup", { payload });
 }
+
+export function importBackupJson(rawJson: string): Promise<void> {
+  return invoke<void>("import_backup_json", { rawJson });
+}

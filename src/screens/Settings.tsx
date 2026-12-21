@@ -3,16 +3,25 @@ import {
   Check,
   ChevronDown,
   ChevronRight,
+  CloudDownload,
   Download,
   ExternalLink,
+  LogOut,
   Minus,
+  RefreshCw,
   Upload,
 } from "lucide-react";
 import { GitHubIcon, GoogleIcon } from "../components/BrandIcons";
 import { CurrencyDropdown } from "../components/CurrencyDropdown";
 import { ThemeDropdown } from "../components/ThemeDropdown";
 import { ToggleSwitch } from "../components/ToggleSwitch";
+import {
+  EMPTY_GOOGLE_STATUS,
+  formatLastSynced,
+  type GoogleAuthStatus,
+} from "../lib/googleDrive";
 import { openSafeHttpsUrl } from "../lib/links";
+import { triggerHaptic } from "../lib/native";
 import type { AppSettings, BackupPayload } from "../types/subscription";
 
 const GITHUB_URL = "https://github.com/Nadzz677";
@@ -25,6 +34,11 @@ interface SettingsProps {
   onReplayTour: () => void;
   onExportBackup: () => Promise<BackupPayload>;
   onImportBackup: (payload: BackupPayload) => Promise<void>;
+  googleStatus?: GoogleAuthStatus;
+  onGoogleSignIn?: () => Promise<void>;
+  onGoogleSyncNow?: () => Promise<void>;
+  onGoogleRestore?: () => Promise<void>;
+  onGoogleSignOut?: () => Promise<void>;
 }
 
 export function Settings({
@@ -33,11 +47,39 @@ export function Settings({
   onReplayTour,
   onExportBackup,
   onImportBackup,
+  googleStatus = EMPTY_GOOGLE_STATUS,
+  onGoogleSignIn,
+  onGoogleSyncNow,
+  onGoogleRestore,
+  onGoogleSignOut,
 }: SettingsProps) {
   const [openPanel, setOpenPanel] = useState<SupportPanel>("developer");
   const [statusMessage, setStatusMessage] = useState<string | null>(null);
   const [errorMessage, setErrorMessage] = useState<string | null>(null);
+  const [googleBusy, setGoogleBusy] = useState<"signin" | "sync" | "restore" | "signout" | null>(
+    null
+  );
   const fileInputRef = useRef<HTMLInputElement | null>(null);
+
+  const runGoogleAction = async (
+    kind: "signin" | "sync" | "restore" | "signout",
+    action: (() => Promise<void>) | undefined,
+    successText: string
+  ) => {
+    if (!action) return;
+    triggerHaptic();
+    setErrorMessage(null);
+    setStatusMessage(null);
+    setGoogleBusy(kind);
+    try {
+      await action();
+      setStatusMessage(successText);
+    } catch (err) {
+      setErrorMessage(err instanceof Error ? err.message : "Could not complete Google Drive action.");
+    } finally {
+      setGoogleBusy(null);
+    }
+  };
 
   const patch = async (partial: Partial<AppSettings>) => {
     setErrorMessage(null);
@@ -180,29 +222,82 @@ export function Settings({
           Backup
         </h2>
         <div className="divide-y divide-[var(--color-border)] rounded-[var(--radius-card)] border border-[var(--color-border)] bg-[var(--color-surface)] shadow-[var(--shadow-card)]">
-          <div className="space-y-1.5 p-4">
+          <div className="space-y-3 p-4">
             <div className="flex items-center gap-3">
               <div className="flex h-10 w-10 shrink-0 items-center justify-center rounded-xl border border-[var(--color-border)] bg-[var(--color-bg)]">
                 <GoogleIcon size={20} />
               </div>
               <div className="min-w-0 flex-1">
-                <p className="text-sm font-semibold">Google Account</p>
+                <p className="truncate text-sm font-semibold">
+                  {googleStatus.signedIn && googleStatus.email
+                    ? googleStatus.email
+                    : "Google Account"}
+                </p>
                 <p className="truncate text-xs text-[var(--color-text-secondary)]">
-                  Sync your plans across phones
+                  {googleStatus.signedIn
+                    ? formatLastSynced(googleStatus.lastSyncedAt)
+                    : "Optional · Saved to your own Google Drive"}
                 </p>
               </div>
-              <button
-                type="button"
-                onClick={() =>
-                  setStatusMessage(
-                    "Google Drive backup is optional and coming in a future update."
-                  )
-                }
-                className="min-h-[40px] shrink-0 rounded-full border border-[var(--color-border)] bg-[var(--color-surface)] px-4 text-xs font-semibold text-[var(--color-text)]"
-              >
-                Sign in
-              </button>
+              {!googleStatus.signedIn && (
+                <button
+                  type="button"
+                  disabled={googleBusy !== null}
+                  onClick={() =>
+                    void runGoogleAction("signin", onGoogleSignIn, "Signed in to Google Drive.")
+                  }
+                  className="min-h-[40px] shrink-0 rounded-full border border-[var(--color-border)] bg-[var(--color-surface)] px-4 text-xs font-semibold text-[var(--color-text)] transition-transform active:scale-95 disabled:opacity-60"
+                >
+                  {googleBusy === "signin" ? "Signing in..." : "Sign in"}
+                </button>
+              )}
             </div>
+
+            {googleStatus.signedIn && (
+              <div className="flex flex-wrap items-center gap-2">
+                <button
+                  type="button"
+                  disabled={googleBusy !== null}
+                  onClick={() =>
+                    void runGoogleAction("sync", onGoogleSyncNow, "Synced backup to Google Drive.")
+                  }
+                  className="inline-flex min-h-[42px] flex-1 items-center justify-center gap-1.5 rounded-[var(--radius-control)] bg-[var(--color-accent)] px-3 text-xs font-semibold text-[var(--color-accent-contrast)] transition-transform active:scale-[0.98] disabled:opacity-60"
+                >
+                  <RefreshCw
+                    size={14}
+                    className={googleBusy === "sync" ? "animate-spin" : ""}
+                  />
+                  {googleBusy === "sync" ? "Syncing..." : "Sync Now"}
+                </button>
+                <button
+                  type="button"
+                  disabled={googleBusy !== null}
+                  onClick={() =>
+                    void runGoogleAction(
+                      "restore",
+                      onGoogleRestore,
+                      "Backup restored from Google Drive."
+                    )
+                  }
+                  className="inline-flex min-h-[42px] items-center justify-center gap-1.5 rounded-[var(--radius-control)] border border-[var(--color-border)] bg-[var(--color-surface)] px-3.5 text-xs font-semibold text-[var(--color-text)] transition-transform active:scale-[0.98] disabled:opacity-60"
+                >
+                  <CloudDownload size={14} />
+                  {googleBusy === "restore" ? "Restoring..." : "Restore"}
+                </button>
+                <button
+                  type="button"
+                  disabled={googleBusy !== null}
+                  onClick={() =>
+                    void runGoogleAction("signout", onGoogleSignOut, "Signed out of Google Drive.")
+                  }
+                  aria-label="Sign out of Google"
+                  className="inline-flex min-h-[42px] items-center justify-center gap-1 rounded-[var(--radius-control)] border border-[var(--color-danger-border)] bg-[var(--color-danger-soft)] px-3 text-xs font-semibold text-[var(--color-danger)] transition-transform active:scale-[0.98] disabled:opacity-60"
+                >
+                  <LogOut size={14} />
+                  Sign out
+                </button>
+              </div>
+            )}
           </div>
 
           <div className="space-y-3 p-4">
@@ -306,7 +401,7 @@ export function Settings({
                     </li>
                     <li className="flex items-start gap-2">
                       <Check size={14} className="mt-0.5 shrink-0 text-[var(--color-success)]" />
-                      <span>Local backup and restore files saved directly by you.</span>
+                      <span>Local backup files and optional Google Drive backup saved only to your own account.</span>
                     </li>
                   </ul>
                 </div>
@@ -331,10 +426,6 @@ export function Settings({
                     <li className="flex items-start gap-2">
                       <Minus size={14} className="mt-0.5 shrink-0 text-[var(--color-text-secondary)]" />
                       <span>No refunds, billing dispute handling, or financial advice.</span>
-                    </li>
-                    <li className="flex items-start gap-2">
-                      <Minus size={14} className="mt-0.5 shrink-0 text-[var(--color-text-secondary)]" />
-                      <span>No built-in cloud sync yet (Google Account sign-in is reserved for a future update).</span>
                     </li>
                   </ul>
                 </div>

@@ -22,6 +22,15 @@
                 <!-- AndroidTV support -->
                 <category android:name="android.intent.category.LEANBACK_LAUNCHER" />
             </intent-filter>
+            <!-- OAuth 2.0 PKCE redirect callback (System Browser / Chrome Custom Tabs) -->
+            <intent-filter>
+                <action android:name="android.intent.action.VIEW" />
+                <category android:name="android.intent.category.DEFAULT" />
+                <category android:name="android.intent.category.BROWSABLE" />
+                <data
+                    android:scheme="com.nadzz677.subradar"
+                    android:path="/oauth2redirect" />
+            </intent-filter>
         </activity>
 
         <provider

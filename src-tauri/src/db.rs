@@ -12,6 +12,7 @@ use crate::models::{
 pub const CURRENT_SCHEMA_VERSION: u32 = 4;
 pub const MAX_BACKUP_PLANS: usize = 500;
 pub const MAX_BACKUP_ALERTS: usize = 2000;
+pub const MAX_BACKUP_JSON_BYTES: usize = 5 * 1024 * 1024;
 
 pub struct DbState(pub Mutex<Connection>);
 
@@ -661,6 +662,15 @@ pub fn export_backup(conn: &Connection) -> Result<BackupPayload, String> {
     })
 }
 
+pub fn import_backup_json(conn: &Connection, raw_json: &str) -> Result<(), String> {
+    if raw_json.len() > MAX_BACKUP_JSON_BYTES {
+        return Err("Backup file is too large to restore.".to_string());
+    }
+    let payload: BackupPayload = serde_json::from_str(raw_json)
+        .map_err(|_| "That file does not look like a valid SubRadar backup.".to_string())?;
+    import_backup(conn, payload)
+}
+
 pub fn import_backup(conn: &Connection, payload: BackupPayload) -> Result<(), String> {
     if payload.schema_version == 0 || payload.schema_version > CURRENT_SCHEMA_VERSION {
         return Err("This backup was created with an unsupported version of SubRadar.".to_string());
@@ -1063,5 +1073,32 @@ mod tests {
         let (ty, tm, td) = today_utc_date();
         let today_iso = crate::models::format_iso_date(ty, tm, td);
         assert!(resumed.next_charge_date >= today_iso);
+    }
+
+    #[test]
+    fn import_backup_json_rejects_oversized_and_rolls_back_atomically_on_duplicate_id() {
+        let conn = Connection::open_in_memory().expect("in-memory db");
+        conn.execute_batch("PRAGMA foreign_keys = ON;").unwrap();
+        run_migrations(&conn).expect("migrations");
+
+        let original = upsert_plan(&conn, sample_input("Spotify", PlanStatus::Active)).unwrap();
+
+        // 1. Oversized backup JSON (> 5 MB) is rejected before parsing
+        let oversized = " ".repeat(MAX_BACKUP_JSON_BYTES + 1);
+        assert!(import_backup_json(&conn, &oversized).is_err());
+        assert_eq!(list_plans(&conn).unwrap().len(), 1);
+
+        // 2. Duplicate plan ID inside backup triggers mid-transaction SQL failure -> full rollback
+        let mut corrupt = export_backup(&conn).unwrap();
+        let mut dup = corrupt.plans[0].clone();
+        dup.name = "Duplicate Conflict".to_string();
+        corrupt.plans.push(dup);
+        assert!(import_backup(&conn, corrupt).is_err());
+
+        // Existing plan must be completely preserved by atomic rollback
+        let remaining = list_plans(&conn).unwrap();
+        assert_eq!(remaining.len(), 1);
+        assert_eq!(remaining[0].id, original.id);
+        assert_eq!(remaining[0].name, "Spotify");
     }
 }

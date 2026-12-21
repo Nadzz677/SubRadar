@@ -21,6 +21,7 @@ import {
   sanitizePriceInput,
   todayIsoLocal,
   validateHttpsUrl,
+  validateImageMagicBytes,
   yearlyEquivalentCents,
   type Plan,
 } from "./subscription";
@@ -205,6 +206,25 @@ describe("date, reminder, and URL helpers", () => {
     expect(validateHttpsUrl("https://netflix.com/cancel")).toBeNull();
     expect(validateHttpsUrl("http://netflix.com/cancel")).not.toBeNull();
     expect(validateHttpsUrl("javascript:alert(1)")).not.toBeNull();
+    expect(validateHttpsUrl("file:///etc/passwd")).not.toBeNull();
+    expect(validateHttpsUrl("data:text/html,<script>alert(1)</script>")).not.toBeNull();
+    expect(validateHttpsUrl("https://netflix.com/\r\nSet-Cookie:a=b")).not.toBeNull();
+    expect(validateHttpsUrl("https://user:pass@netflix.com/cancel")).not.toBeNull();
     expect(validateHttpsUrl("https://bad host.com")).not.toBeNull();
+  });
+
+  it("verifies PNG, JPEG, and WebP magic-byte headers and rejects spoofed bytes", () => {
+    const png = new Uint8Array([0x89, 0x50, 0x4e, 0x47, 0x0d, 0x0a, 0x1a, 0x0a, 0x00]).buffer;
+    const jpeg = new Uint8Array([0xff, 0xd8, 0xff, 0xe0]).buffer;
+    const webp = new Uint8Array([
+      0x52, 0x49, 0x46, 0x46, 0x24, 0x00, 0x00, 0x00, 0x57, 0x45, 0x42, 0x50,
+    ]).buffer;
+    const svgDisguised = new TextEncoder().encode("<svg xmlns='http://www.w3.org/2000/svg'>").buffer;
+
+    expect(validateImageMagicBytes(png, "image/png")).toBe(true);
+    expect(validateImageMagicBytes(jpeg, "image/jpeg")).toBe(true);
+    expect(validateImageMagicBytes(webp, "image/webp")).toBe(true);
+    expect(validateImageMagicBytes(svgDisguised, "image/png")).toBe(false);
+    expect(validateImageMagicBytes(png, "image/jpeg")).toBe(false);
   });
 });

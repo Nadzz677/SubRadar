@@ -555,4 +555,12 @@ mod tests {
         assert_eq!(draft.price_cents, Some(499));
         assert_eq!(draft.status, Some(PlanStatus::Trial));
     }
+
+    #[test]
+    fn handles_adversarial_redos_like_input_in_linear_time() {
+        let adversarial = format!("{}$1.00", "RM 999999999999.999999 ".repeat(700));
+        assert!(adversarial.len() <= MAX_RECEIPT_TEXT_BYTES);
+        let result = parse_receipt_with_today(&adversarial, (2026, 12, 20));
+        assert!(result.is_ok());
+    }
 }

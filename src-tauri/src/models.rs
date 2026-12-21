@@ -268,7 +268,8 @@ pub fn generate_id(prefix: &str) -> String {
     format!("{prefix}-{nanos:x}-{seq:x}")
 }
 
-/// Validates that an optional external URL strictly uses the https:// scheme.
+/// Validates that an optional external URL strictly uses the https:// scheme
+/// and rejects dangerous schemes, control characters, whitespace, and embedded credentials.
 pub fn validate_https_url(url: &str) -> Result<(), String> {
     let trimmed = url.trim();
     if trimmed.is_empty() {
@@ -277,21 +278,60 @@ pub fn validate_https_url(url: &str) -> Result<(), String> {
     if trimmed.len() > 2048 {
         return Err("Cancel link is too long.".to_string());
     }
+    if trimmed.chars().any(|c| c.is_control() || c.is_whitespace()) {
+        return Err("Cancel link cannot contain spaces or control characters.".to_string());
+    }
     if !trimmed.starts_with("https://") {
         return Err("Cancel link must start with https://.".to_string());
     }
-    if trimmed.contains(char::is_whitespace) {
-        return Err("Cancel link cannot contain spaces.".to_string());
+    let after_scheme = &trimmed["https://".len()..];
+    let authority = after_scheme.split(['/', '?', '#']).next().unwrap_or("");
+    if authority.contains('@') {
+        return Err("Cancel link cannot include embedded credentials.".to_string());
     }
-    let host_part = &trimmed["https://".len()..];
-    let host = host_part.split(['/', '?', '#']).next().unwrap_or("");
-    if host.is_empty() || !host.contains('.') {
+    let host = authority.split(':').next().unwrap_or("");
+    if host.is_empty() || !host.contains('.') || host.starts_with('.') || host.ends_with('.') {
         return Err("Please enter a valid https:// web address.".to_string());
     }
     Ok(())
 }
 
-/// Validates that an optional local logo is a safe preset identifier or raster data URL.
+fn decode_base64_value(b: u8) -> Option<u8> {
+    match b {
+        b'A'..=b'Z' => Some(b - b'A'),
+        b'a'..=b'z' => Some(b - b'a' + 26),
+        b'0'..=b'9' => Some(b - b'0' + 52),
+        b'+' => Some(62),
+        b'/' => Some(63),
+        _ => None,
+    }
+}
+
+/// Decodes up to `max_bytes` from the start of a base64 string for magic-byte verification.
+fn decode_base64_prefix(b64: &str, max_bytes: usize) -> Option<Vec<u8>> {
+    let mut out = Vec::with_capacity(max_bytes);
+    let mut buf: u32 = 0;
+    let mut bits: u32 = 0;
+    for b in b64.bytes() {
+        if b == b'=' {
+            break;
+        }
+        let val = decode_base64_value(b)? as u32;
+        buf = (buf << 6) | val;
+        bits += 6;
+        if bits >= 8 {
+            bits -= 8;
+            out.push(((buf >> bits) & 0xFF) as u8);
+            if out.len() >= max_bytes {
+                break;
+            }
+        }
+    }
+    Some(out)
+}
+
+/// Validates that an optional local logo is a safe preset identifier or raster data URL
+/// whose decoded magic-byte header matches its declared MIME type.
 pub fn validate_logo_data(logo: &str) -> Result<(), String> {
     let trimmed = logo.trim();
     if trimmed.is_empty() {
@@ -311,13 +351,35 @@ pub fn validate_logo_data(logo: &str) -> Result<(), String> {
     if trimmed.len() > MAX_LOGO_DATA_LEN {
         return Err("Logo image is too large. Please pick a smaller image.".to_string());
     }
-    let allowed = trimmed.starts_with("data:image/png;base64,")
-        || trimmed.starts_with("data:image/jpeg;base64,")
-        || trimmed.starts_with("data:image/webp;base64,");
-    if !allowed {
-        return Err("Please choose a PNG, JPEG, or WebP image.".to_string());
+
+    if let Some(b64) = trimmed.strip_prefix("data:image/png;base64,") {
+        let header = decode_base64_prefix(b64, 8)
+            .ok_or_else(|| "Logo image data is not valid PNG.".to_string())?;
+        if header.len() >= 8 && header[..8] == [0x89, 0x50, 0x4E, 0x47, 0x0D, 0x0A, 0x1A, 0x0A] {
+            return Ok(());
+        }
+        return Err("Logo image does not match PNG format.".to_string());
     }
-    Ok(())
+
+    if let Some(b64) = trimmed.strip_prefix("data:image/jpeg;base64,") {
+        let header = decode_base64_prefix(b64, 3)
+            .ok_or_else(|| "Logo image data is not valid JPEG.".to_string())?;
+        if header.len() >= 3 && header[..3] == [0xFF, 0xD8, 0xFF] {
+            return Ok(());
+        }
+        return Err("Logo image does not match JPEG format.".to_string());
+    }
+
+    if let Some(b64) = trimmed.strip_prefix("data:image/webp;base64,") {
+        let header = decode_base64_prefix(b64, 12)
+            .ok_or_else(|| "Logo image data is not valid WebP.".to_string())?;
+        if header.len() >= 12 && &header[0..4] == b"RIFF" && &header[8..12] == b"WEBP" {
+            return Ok(());
+        }
+        return Err("Logo image does not match WebP format.".to_string());
+    }
+
+    Err("Please choose a PNG, JPEG, or WebP image.".to_string())
 }
 
 pub fn validate_plan_fields(
@@ -527,7 +589,11 @@ mod tests {
         assert!(validate_https_url("").is_ok());
         assert!(validate_https_url("http://example.com/cancel").is_err());
         assert!(validate_https_url("javascript:alert(1)").is_err());
+        assert!(validate_https_url("file:///etc/passwd").is_err());
+        assert!(validate_https_url("data:text/html,<script>alert(1)</script>").is_err());
         assert!(validate_https_url("https://example.com/bad path").is_err());
+        assert!(validate_https_url("https://example.com/\r\nSet-Cookie:x=1").is_err());
+        assert!(validate_https_url("https://user:pass@example.com/cancel").is_err());
         assert!(validate_https_url("https://nodot").is_err());
     }
 
@@ -537,7 +603,14 @@ mod tests {
         assert!(validate_logo_data("preset:google-one").is_ok());
         assert!(validate_logo_data("preset:../evil").is_err());
         assert!(validate_logo_data("preset:").is_err());
-        assert!(validate_logo_data("data:image/png;base64,iVBORw0KGgo=").is_ok());
+        // Valid PNG magic bytes (89 50 4E 47 0D 0A 1A 0A)
+        assert!(validate_logo_data("data:image/png;base64,iVBORw0KGgoAAAANSUhEUg==").is_ok());
+        // Valid JPEG magic bytes (FF D8 FF)
+        assert!(validate_logo_data("data:image/jpeg;base64,/9j/4AAQSkZJRg==").is_ok());
+        // Valid WebP magic bytes (RIFF....WEBP)
+        assert!(validate_logo_data("data:image/webp;base64,UklGRh4AAABXRUJQ").is_ok());
+        // Spoofed MIME header (SVG text disguised as PNG)
+        assert!(validate_logo_data("data:image/png;base64,PHN2Zz48L3N2Zz4=").is_err());
         assert!(validate_logo_data("data:image/svg+xml;base64,PHN2Zz4=").is_err());
         assert!(validate_logo_data("https://evil.example/logo.png").is_err());
     }

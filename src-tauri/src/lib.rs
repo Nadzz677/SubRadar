@@ -36,6 +36,7 @@ pub fn run() {
             commands::clear_alert_history,
             commands::export_backup,
             commands::import_backup,
+            commands::import_backup_json,
         ])
         .run(tauri::generate_context!())
         .expect("error while running SubRadar");

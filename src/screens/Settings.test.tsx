@@ -91,4 +91,64 @@ describe("Settings screen", () => {
     expect(onReplayTour).toHaveBeenCalledTimes(1);
     expect(screen.getByText("SubRadar · v1.0.0")).toBeInTheDocument();
   });
+
+  it("renders signed-out and signed-in Google Drive backup states cleanly", async () => {
+    const onGoogleSignIn = vi.fn().mockRejectedValue(
+      new Error("Google Drive backup is not set up in this build yet.")
+    );
+    const onGoogleSyncNow = vi.fn().mockResolvedValue(undefined);
+    const onGoogleRestore = vi.fn().mockResolvedValue(undefined);
+    const onGoogleSignOut = vi.fn().mockResolvedValue(undefined);
+
+    const { rerender } = render(
+      <Settings
+        settings={DEFAULT_SETTINGS}
+        onUpdateSettings={vi.fn().mockResolvedValue(undefined)}
+        onReplayTour={vi.fn()}
+        onExportBackup={vi.fn()}
+        onImportBackup={vi.fn()}
+        googleStatus={{ signedIn: false, email: null, lastSyncedAt: null }}
+        onGoogleSignIn={onGoogleSignIn}
+        onGoogleSyncNow={onGoogleSyncNow}
+        onGoogleRestore={onGoogleRestore}
+        onGoogleSignOut={onGoogleSignOut}
+      />
+    );
+
+    expect(screen.getByText("Optional · Saved to your own Google Drive")).toBeInTheDocument();
+    fireEvent.click(screen.getByRole("button", { name: "Sign in" }));
+    await waitFor(() => {
+      expect(screen.getByRole("alert")).toHaveTextContent(
+        "Google Drive backup is not set up in this build yet."
+      );
+    });
+
+    rerender(
+      <Settings
+        settings={DEFAULT_SETTINGS}
+        onUpdateSettings={vi.fn().mockResolvedValue(undefined)}
+        onReplayTour={vi.fn()}
+        onExportBackup={vi.fn()}
+        onImportBackup={vi.fn()}
+        googleStatus={{
+          signedIn: true,
+          email: "alex@example.com",
+          lastSyncedAt: "2026-12-21T06:00:00Z",
+        }}
+        onGoogleSignIn={onGoogleSignIn}
+        onGoogleSyncNow={onGoogleSyncNow}
+        onGoogleRestore={onGoogleRestore}
+        onGoogleSignOut={onGoogleSignOut}
+      />
+    );
+
+    expect(screen.getByText("alex@example.com")).toBeInTheDocument();
+    expect(screen.getByText(/Last synced/i)).toBeInTheDocument();
+
+    fireEvent.click(screen.getByRole("button", { name: /Sync Now/i }));
+    await waitFor(() => expect(onGoogleSyncNow).toHaveBeenCalledTimes(1));
+
+    fireEvent.click(screen.getByRole("button", { name: "Sign out of Google" }));
+    await waitFor(() => expect(onGoogleSignOut).toHaveBeenCalledTimes(1));
+  });
 });

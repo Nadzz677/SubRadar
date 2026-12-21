@@ -157,7 +157,7 @@ export function LogoPickerModal({
         style={{ paddingBottom: "calc(18px + var(--safe-bottom))" }}
         onClick={(e) => e.stopPropagation()}
       >
-        <div className="mb-3 flex items-center justify-between">
+        <div className="mb-3 flex shrink-0 items-center justify-between">
           <h2 id="logo-picker-title" className="text-lg font-bold tracking-tight">
             Choose a Logo
           </h2>
@@ -177,7 +177,7 @@ export function LogoPickerModal({
         <div
           role="tablist"
           aria-label="Logo source"
-          className="mb-3 grid grid-cols-2 gap-1 rounded-[var(--radius-control)] bg-[var(--color-surface-muted)] p-1"
+          className="mb-3 grid shrink-0 grid-cols-2 gap-1 rounded-[var(--radius-control)] bg-[var(--color-surface-muted)] p-1"
         >
           <button
             type="button"
@@ -217,7 +217,7 @@ export function LogoPickerModal({
 
         {tab === "popular" ? (
           <>
-            <label className="mb-2.5 flex min-h-[44px] items-center gap-2 rounded-[var(--radius-control)] bg-[var(--color-surface-muted)] px-3">
+            <label className="mb-2.5 flex min-h-[44px] shrink-0 items-center gap-2 rounded-[var(--radius-control)] bg-[var(--color-surface-muted)] px-3">
               <Search size={17} className="shrink-0 text-[var(--color-text-secondary)]" />
               <input
                 type="search"
@@ -239,7 +239,7 @@ export function LogoPickerModal({
             </label>
 
             <div
-              className="mb-3 flex gap-1.5 overflow-x-auto pb-0.5"
+              className="mb-3 flex shrink-0 gap-1.5 overflow-x-auto pb-1"
               role="group"
               aria-label="Logo categories"
             >

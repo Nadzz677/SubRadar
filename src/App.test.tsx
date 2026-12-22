@@ -100,7 +100,7 @@ describe("SubRadar screens & user flows", () => {
   it("toggles dark theme and replays the 4-step welcome tour", () => {
     render(<App />);
     fireEvent.click(screen.getByRole("button", { name: "Settings" }));
-    expect(screen.getByText("SubRadar · v1.0.0")).toBeInTheDocument();
+    expect(screen.getByText("SubRadar · v1.0.1")).toBeInTheDocument();
 
     fireEvent.click(screen.getByRole("button", { name: "Theme" }));
     fireEvent.click(screen.getByRole("option", { name: "Espresso" }));

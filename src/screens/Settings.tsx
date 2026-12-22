@@ -638,7 +638,7 @@ export function Settings({
       </div>
 
       <p className="pb-2 text-center text-xs text-[var(--color-text-secondary)]">
-        SubRadar · v1.0.0
+        SubRadar · v1.0.1
       </p>
 
       {confirmSignOut &&

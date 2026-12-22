@@ -5,7 +5,7 @@
 
   <p>
     <a href="https://github.com/Nadzz677/SubRadar/releases/latest">
-      <img src="https://img.shields.io/badge/Download_APK-v1.0.0-1E40AF?style=for-the-badge&logo=android&logoColor=white" alt="Download SubRadar APK" />
+      <img src="https://img.shields.io/badge/Download_APK-v1.0.1-1E40AF?style=for-the-badge&logo=android&logoColor=white" alt="Download SubRadar APK" />
     </a>
     <a href="https://github.com/Nadzz677/SubRadar/actions/workflows/ci.yml">
       <img src="https://img.shields.io/github/actions/workflow/status/Nadzz677/SubRadar/ci.yml?branch=main&style=for-the-badge&label=CI" alt="CI Status" />
@@ -17,6 +17,7 @@
 
   <p>
     <a href="#screenshots">Screenshots</a> ·
+    <a href="#whats-new">What's New</a> ·
     <a href="#features">Features</a> ·
     <a href="#what-subradar-provides-and-does-not-provide">What It Does</a> ·
     <a href="#tech-stack">Tech Stack</a> ·
@@ -49,9 +50,23 @@ There is no account sign-up required, no bank connection, and no ads. Everything
 ## Download and Install (Android)
 
 1. Go to the [latest GitHub Release](https://github.com/Nadzz677/SubRadar/releases/latest).
-2. Download **`SubRadar1.0.0.apk`**.
+2. Download **`SubRadar1.0.1.apk`**.
 3. Open the file on your Android phone (Android 7.0 or newer) and allow installs from your browser or file manager if asked.
 4. Future releases install cleanly right over the previous version without losing your saved plans.
+
+---
+
+## What's New
+
+### v1.0.1
+- Set **MYR (RM)** as the default currency for fresh installs.
+- Added automatic Google Drive sync whenever you add, edit, renew, cancel, resume, or remove a plan while signed in.
+- Split Settings backup controls into two clear cards: **Google Drive Sync** and **Local Backup**.
+- Added a **Sign Out** confirmation dialog so you cannot accidentally disconnect Google Drive.
+- Fixed local backup restore on Android using Android's native document picker.
+
+### v1.0.0
+- Initial signed Android release with Monthly and Yearly bar/pie spending views, 75+ dark-tile service icons, verified official cancel links, 8 themes, 13 currencies, local reminders, and optional Google Drive backup.
 
 ---
 

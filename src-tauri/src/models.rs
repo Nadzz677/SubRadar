@@ -210,7 +210,7 @@ pub struct AppSettings {
 impl Default for AppSettings {
     fn default() -> Self {
         Self {
-            currency: Currency::Usd,
+            currency: Currency::Myr,
             theme: ThemeMode::Light,
             default_reminder_offset_days: 2,
             reminders_enabled: true,

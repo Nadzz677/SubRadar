@@ -75,7 +75,7 @@ pub fn run_migrations(conn: &Connection) -> Result<(), String> {
 
             CREATE TABLE IF NOT EXISTS app_settings (
                 id INTEGER PRIMARY KEY CHECK (id = 1),
-                currency TEXT NOT NULL DEFAULT 'USD' CHECK (currency IN ('USD', 'MYR')),
+                currency TEXT NOT NULL DEFAULT 'MYR' CHECK (currency IN ('USD', 'MYR')),
                 theme TEXT NOT NULL DEFAULT 'light' CHECK (theme IN ('light', 'dark')),
                 default_reminder_offset_days INTEGER NOT NULL DEFAULT 2 CHECK (default_reminder_offset_days >= 0),
                 reminders_enabled INTEGER NOT NULL DEFAULT 1 CHECK (reminders_enabled IN (0, 1)),
@@ -181,7 +181,7 @@ pub fn run_migrations(conn: &Connection) -> Result<(), String> {
 
                 CREATE TABLE IF NOT EXISTS app_settings_v3 (
                     id INTEGER PRIMARY KEY CHECK (id = 1),
-                    currency TEXT NOT NULL DEFAULT 'USD' CHECK (currency IN ('USD','MYR','EUR','GBP','SGD','AUD','CAD','JPY','KRW','INR','IDR','PHP','THB')),
+                    currency TEXT NOT NULL DEFAULT 'MYR' CHECK (currency IN ('USD','MYR','EUR','GBP','SGD','AUD','CAD','JPY','KRW','INR','IDR','PHP','THB')),
                     theme TEXT NOT NULL DEFAULT 'light' CHECK (theme IN ('light', 'dark')),
                     default_reminder_offset_days INTEGER NOT NULL DEFAULT 2 CHECK (default_reminder_offset_days >= 0),
                     reminders_enabled INTEGER NOT NULL DEFAULT 1 CHECK (reminders_enabled IN (0, 1)),
@@ -220,7 +220,7 @@ pub fn run_migrations(conn: &Connection) -> Result<(), String> {
         tx.execute_batch(
             "CREATE TABLE IF NOT EXISTS app_settings_v4 (
                 id INTEGER PRIMARY KEY CHECK (id = 1),
-                currency TEXT NOT NULL DEFAULT 'USD' CHECK (currency IN ('USD','MYR','EUR','GBP','SGD','AUD','CAD','JPY','KRW','INR','IDR','PHP','THB')),
+                currency TEXT NOT NULL DEFAULT 'MYR' CHECK (currency IN ('USD','MYR','EUR','GBP','SGD','AUD','CAD','JPY','KRW','INR','IDR','PHP','THB')),
                 theme TEXT NOT NULL DEFAULT 'light' CHECK (theme IN ('system','light','sage','lavender','ocean','dark','midnight','forest','espresso')),
                 default_reminder_offset_days INTEGER NOT NULL DEFAULT 2 CHECK (default_reminder_offset_days >= 0),
                 reminders_enabled INTEGER NOT NULL DEFAULT 1 CHECK (reminders_enabled IN (0, 1)),

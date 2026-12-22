@@ -170,7 +170,7 @@ export type AppRoute =
   | "settings";
 
 export const DEFAULT_SETTINGS: AppSettings = {
-  currency: "USD",
+  currency: "MYR",
   theme: "light",
   defaultReminderOffsetDays: 2,
   remindersEnabled: true,

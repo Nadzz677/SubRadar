@@ -1,4 +1,5 @@
 import { type ChangeEvent, useRef, useState } from "react";
+import { createPortal } from "react-dom";
 import {
   Check,
   ChevronDown,
@@ -15,13 +16,19 @@ import { GitHubIcon, GoogleIcon } from "../components/BrandIcons";
 import { CurrencyDropdown } from "../components/CurrencyDropdown";
 import { ThemeDropdown } from "../components/ThemeDropdown";
 import { ToggleSwitch } from "../components/ToggleSwitch";
+import { useModalBackHandler } from "../lib/backStack";
 import {
   EMPTY_GOOGLE_STATUS,
   formatLastSynced,
   type GoogleAuthStatus,
 } from "../lib/googleDrive";
 import { openSafeHttpsUrl } from "../lib/links";
-import { saveBackupFile, triggerHaptic } from "../lib/native";
+import {
+  hasNativeBackupPicker,
+  pickNativeBackupFile,
+  saveBackupFile,
+  triggerHaptic,
+} from "../lib/native";
 import type { AppSettings, BackupPayload } from "../types/subscription";
 
 const GITHUB_URL = "https://github.com/Nadzz677";
@@ -34,6 +41,7 @@ interface SettingsProps {
   onReplayTour: () => void;
   onExportBackup: () => Promise<BackupPayload>;
   onImportBackup: (payload: BackupPayload) => Promise<void>;
+  onImportBackupJson?: (rawJson: string) => Promise<void>;
   notificationPermissionGranted?: boolean;
   onRequestNotificationPermission?: () => Promise<boolean>;
   googleStatus?: GoogleAuthStatus;
@@ -49,6 +57,7 @@ export function Settings({
   onReplayTour,
   onExportBackup,
   onImportBackup,
+  onImportBackupJson,
   notificationPermissionGranted = true,
   onRequestNotificationPermission,
   googleStatus = EMPTY_GOOGLE_STATUS,
@@ -63,7 +72,10 @@ export function Settings({
   const [googleBusy, setGoogleBusy] = useState<"signin" | "sync" | "restore" | "signout" | null>(
     null
   );
+  const [confirmSignOut, setConfirmSignOut] = useState(false);
   const fileInputRef = useRef<HTMLInputElement | null>(null);
+
+  useModalBackHandler(confirmSignOut, () => setConfirmSignOut(false));
 
   const runGoogleAction = async (
     kind: "signin" | "sync" | "restore" | "signout",
@@ -111,6 +123,44 @@ export function Settings({
     }
   };
 
+  const handleRestoreRawJson = async (raw: string) => {
+    if (onImportBackupJson) {
+      await onImportBackupJson(raw);
+      return;
+    }
+    const parsed: unknown = JSON.parse(raw);
+    if (
+      !parsed ||
+      typeof parsed !== "object" ||
+      !("schemaVersion" in parsed) ||
+      !("plans" in parsed) ||
+      !Array.isArray((parsed as BackupPayload).plans)
+    ) {
+      throw new Error("That file does not look like a SubRadar backup.");
+    }
+    await onImportBackup(parsed as BackupPayload);
+  };
+
+  const handleRestoreClick = async () => {
+    triggerHaptic();
+    setErrorMessage(null);
+    setStatusMessage(null);
+    if (hasNativeBackupPicker()) {
+      try {
+        const picked = await pickNativeBackupFile();
+        if (picked.canceled || !picked.content) return;
+        await handleRestoreRawJson(picked.content);
+        setStatusMessage("Backup restored.");
+      } catch (err) {
+        setErrorMessage(
+          err instanceof Error ? err.message : "Could not read that backup file."
+        );
+      }
+      return;
+    }
+    fileInputRef.current?.click();
+  };
+
   const handleRestoreFile = async (event: ChangeEvent<HTMLInputElement>) => {
     setErrorMessage(null);
     setStatusMessage(null);
@@ -124,18 +174,7 @@ export function Settings({
 
     try {
       const raw = await file.text();
-      const parsed: unknown = JSON.parse(raw);
-      if (
-        !parsed ||
-        typeof parsed !== "object" ||
-        !("schemaVersion" in parsed) ||
-        !("plans" in parsed) ||
-        !Array.isArray((parsed as BackupPayload).plans)
-      ) {
-        setErrorMessage("That file does not look like a SubRadar backup.");
-        return;
-      }
-      await onImportBackup(parsed as BackupPayload);
+      await handleRestoreRawJson(raw);
       setStatusMessage("Backup restored.");
     } catch (err) {
       setErrorMessage(
@@ -234,13 +273,13 @@ export function Settings({
         </div>
       </div>
 
-      {/* BACKUP */}
+      {/* GOOGLE DRIVE SYNC */}
       <div className="space-y-2">
         <h2 className="px-1 text-xs font-semibold uppercase tracking-wide text-[var(--color-text-secondary)]">
-          Backup
+          Google Drive Sync
         </h2>
-        <div className="divide-y divide-[var(--color-border)] rounded-[var(--radius-card)] border border-[var(--color-border)] bg-[var(--color-surface)] shadow-[var(--shadow-card)]">
-          <div className="space-y-3 p-4">
+        <div className="rounded-[var(--radius-card)] border border-[var(--color-border)] bg-[var(--color-surface)] p-4 shadow-[var(--shadow-card)]">
+          <div className="space-y-3">
             <div className="flex items-center gap-3">
               <div className="flex h-10 w-10 shrink-0 items-center justify-center rounded-xl border border-[var(--color-border)] bg-[var(--color-bg)]">
                 <GoogleIcon size={20} />
@@ -253,8 +292,8 @@ export function Settings({
                 </p>
                 <p className="truncate text-xs text-[var(--color-text-secondary)]">
                   {googleStatus.signedIn
-                    ? formatLastSynced(googleStatus.lastSyncedAt)
-                    : "Optional · Saved to your own Google Drive"}
+                    ? `${formatLastSynced(googleStatus.lastSyncedAt)} · Auto-sync on`
+                    : "Optional · Auto-saves to your Google Drive"}
                 </p>
               </div>
               {!googleStatus.signedIn && (
@@ -272,7 +311,7 @@ export function Settings({
             </div>
 
             {googleStatus.signedIn && (
-              <div className="flex flex-wrap items-center gap-2">
+              <div className="flex flex-wrap items-center gap-2 pt-0.5">
                 <button
                   type="button"
                   disabled={googleBusy !== null}
@@ -305,9 +344,10 @@ export function Settings({
                 <button
                   type="button"
                   disabled={googleBusy !== null}
-                  onClick={() =>
-                    void runGoogleAction("signout", onGoogleSignOut, "Signed out of Google Drive.")
-                  }
+                  onClick={() => {
+                    triggerHaptic();
+                    setConfirmSignOut(true);
+                  }}
                   aria-label="Sign out of Google"
                   className="inline-flex min-h-[42px] items-center justify-center gap-1 rounded-[var(--radius-control)] border border-[var(--color-danger-border)] bg-[var(--color-danger-soft)] px-3 text-xs font-semibold text-[var(--color-danger)] transition-transform active:scale-[0.98] disabled:opacity-60"
                 >
@@ -317,36 +357,42 @@ export function Settings({
               </div>
             )}
           </div>
+        </div>
+      </div>
 
-          <div className="space-y-3 p-4">
-            <p className="text-xs text-[var(--color-text-secondary)]">
-              Or keep a local file on this device.
-            </p>
-            <input
-              ref={fileInputRef}
-              type="file"
-              accept="application/json,.json"
-              onChange={handleRestoreFile}
-              className="hidden"
-            />
-            <div className="grid grid-cols-2 gap-2.5">
-              <button
-                type="button"
-                onClick={handleBackup}
-                className="flex min-h-[46px] items-center justify-center gap-2 rounded-[var(--radius-control)] bg-[var(--color-surface-muted)] text-sm font-semibold text-[var(--color-text)]"
-              >
-                <Download size={16} />
-                Backup
-              </button>
-              <button
-                type="button"
-                onClick={() => fileInputRef.current?.click()}
-                className="flex min-h-[46px] items-center justify-center gap-2 rounded-[var(--radius-control)] bg-[var(--color-surface-muted)] text-sm font-semibold text-[var(--color-text)]"
-              >
-                <Upload size={16} />
-                Restore
-              </button>
-            </div>
+      {/* LOCAL BACKUP */}
+      <div className="space-y-2">
+        <h2 className="px-1 text-xs font-semibold uppercase tracking-wide text-[var(--color-text-secondary)]">
+          Local Backup
+        </h2>
+        <div className="space-y-3 rounded-[var(--radius-card)] border border-[var(--color-border)] bg-[var(--color-surface)] p-4 shadow-[var(--shadow-card)]">
+          <p className="text-xs text-[var(--color-text-secondary)]">
+            Save or restore a backup file directly on this device.
+          </p>
+          <input
+            ref={fileInputRef}
+            type="file"
+            accept="application/json,.json"
+            onChange={handleRestoreFile}
+            className="hidden"
+          />
+          <div className="grid grid-cols-2 gap-2.5">
+            <button
+              type="button"
+              onClick={handleBackup}
+              className="flex min-h-[46px] items-center justify-center gap-2 rounded-[var(--radius-control)] bg-[var(--color-surface-muted)] text-sm font-semibold text-[var(--color-text)] transition-transform active:scale-[0.98]"
+            >
+              <Download size={16} />
+              Save Backup
+            </button>
+            <button
+              type="button"
+              onClick={() => void handleRestoreClick()}
+              className="flex min-h-[46px] items-center justify-center gap-2 rounded-[var(--radius-control)] bg-[var(--color-surface-muted)] text-sm font-semibold text-[var(--color-text)] transition-transform active:scale-[0.98]"
+            >
+              <Upload size={16} />
+              Restore File
+            </button>
           </div>
         </div>
       </div>
@@ -594,6 +640,73 @@ export function Settings({
       <p className="pb-2 text-center text-xs text-[var(--color-text-secondary)]">
         SubRadar · v1.0.0
       </p>
+
+      {confirmSignOut &&
+        createPortal(
+          <div
+            role="dialog"
+            aria-modal="true"
+            aria-labelledby="signout-dialog-title"
+            className="modal-backdrop-enter fixed inset-0 z-50 flex items-center justify-center bg-black/45 px-5 backdrop-blur-[2px]"
+            onClick={() => setConfirmSignOut(false)}
+          >
+            <div
+              className="modal-card-enter w-full max-w-[340px] rounded-[24px] border border-[var(--color-border)] bg-[var(--color-surface)] p-6 text-left shadow-[var(--shadow-nav)]"
+              onClick={(e) => e.stopPropagation()}
+            >
+              <div className="flex items-center gap-2.5">
+                <LogOut
+                  size={22}
+                  strokeWidth={2.25}
+                  className="shrink-0 text-[var(--color-danger)]"
+                  aria-hidden="true"
+                />
+                <h2
+                  id="signout-dialog-title"
+                  className="text-[19px] font-bold tracking-tight text-[var(--color-danger)]"
+                >
+                  Sign Out
+                </h2>
+              </div>
+
+              <div className="my-4 border-t border-[var(--color-border)]" aria-hidden="true" />
+
+              <p className="text-[15px] leading-snug text-[var(--color-text)]">
+                Are you sure you want to sign out? Your saved plans will stay on this phone, and
+                Google Drive auto-sync will pause.
+              </p>
+
+              <div className="mt-6 flex items-center gap-3">
+                <button
+                  type="button"
+                  onClick={() => {
+                    triggerHaptic();
+                    setConfirmSignOut(false);
+                  }}
+                  className="min-h-[50px] shrink-0 rounded-2xl border border-[var(--color-border)] bg-[var(--color-surface)] px-6 text-[15px] font-semibold text-[var(--color-text)] transition-transform active:scale-[0.98]"
+                >
+                  Cancel
+                </button>
+                <button
+                  type="button"
+                  disabled={googleBusy !== null}
+                  onClick={() => {
+                    setConfirmSignOut(false);
+                    void runGoogleAction(
+                      "signout",
+                      onGoogleSignOut,
+                      "Signed out of Google Drive."
+                    );
+                  }}
+                  className="min-h-[50px] flex-1 rounded-2xl bg-[var(--color-danger)] text-[15px] font-bold text-white shadow-sm transition-transform active:scale-[0.98] disabled:opacity-60"
+                >
+                  Sign Out
+                </button>
+              </div>
+            </div>
+          </div>,
+          document.body
+        )}
     </section>
   );
 }

@@ -5,6 +5,7 @@ declare global {
       setSystemBarTheme?: (isLight: boolean) => void;
       hapticTick?: () => void;
       saveBackupFile?: (requestId: string, fileName: string, content: string) => void;
+      pickBackupFile?: (requestId: string) => void;
       getGoogleAuthStatus?: () => string;
       startGoogleSignIn?: (clientId: string) => void;
       uploadDriveBackup?: (requestId: string, backupJson: string) => void;
@@ -18,6 +19,14 @@ interface BackupSaveEventDetail {
   requestId: string;
   ok: boolean;
   canceled: boolean;
+  error: string | null;
+}
+
+interface BackupPickEventDetail {
+  requestId: string;
+  ok: boolean;
+  canceled: boolean;
+  data: string | null;
   error: string | null;
 }
 
@@ -85,4 +94,42 @@ export async function saveBackupFile(
   link.remove();
   URL.revokeObjectURL(url);
   return "saved";
+}
+
+export function hasNativeBackupPicker(): boolean {
+  return Boolean(window.SubRadarAndroid?.pickBackupFile);
+}
+
+/**
+ * Opens Android's native Storage Access Framework document picker (OpenDocument)
+ * so .json backup files can be restored reliably on every Android device.
+ */
+export function pickNativeBackupFile(): Promise<{ canceled: boolean; content: string | null }> {
+  if (!window.SubRadarAndroid?.pickBackupFile) {
+    return Promise.reject(new Error("Native file picker is not available."));
+  }
+  const requestId = `restore-${Date.now()}-${Math.floor(Math.random() * 10000)}`;
+  return new Promise((resolve, reject) => {
+    const timeout = window.setTimeout(() => {
+      window.removeEventListener("subradar-backup-pick", onEvent as EventListener);
+      reject(new Error("Reading backup timed out. Please try again."));
+    }, 120_000);
+
+    const onEvent = (event: CustomEvent<BackupPickEventDetail>) => {
+      const detail = event.detail;
+      if (!detail || detail.requestId !== requestId) return;
+      window.clearTimeout(timeout);
+      window.removeEventListener("subradar-backup-pick", onEvent as EventListener);
+      if (detail.canceled) {
+        resolve({ canceled: true, content: null });
+      } else if (detail.ok && typeof detail.data === "string") {
+        resolve({ canceled: false, content: detail.data });
+      } else {
+        reject(new Error(detail.error ?? "Could not read that backup file."));
+      }
+    };
+
+    window.addEventListener("subradar-backup-pick", onEvent as EventListener);
+    window.SubRadarAndroid?.pickBackupFile?.(requestId);
+  });
 }

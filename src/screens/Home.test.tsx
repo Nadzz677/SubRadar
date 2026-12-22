@@ -38,12 +38,14 @@ const PLANS: Plan[] = [
   },
 ];
 
+const USD_SETTINGS = { ...DEFAULT_SETTINGS, currency: "USD" as const };
+
 describe("Home screen", () => {
   it("shows only Monthly/Yearly on plan rows without Past due labels", () => {
     render(
       <Home
         plans={PLANS}
-        settings={DEFAULT_SETTINGS}
+        settings={USD_SETTINGS}
         onSelectPlan={vi.fn()}
         onCancelPlan={vi.fn()}
         onAddPlan={vi.fn()}
@@ -110,7 +112,7 @@ describe("Home screen", () => {
     render(
       <Home
         plans={mixedPlans}
-        settings={DEFAULT_SETTINGS}
+        settings={USD_SETTINGS}
         onSelectPlan={vi.fn()}
         onCancelPlan={vi.fn()}
         onAddPlan={vi.fn()}
@@ -157,7 +159,7 @@ describe("Home screen", () => {
     render(
       <Home
         plans={manyPlans}
-        settings={DEFAULT_SETTINGS}
+        settings={USD_SETTINGS}
         onSelectPlan={vi.fn()}
         onCancelPlan={vi.fn()}
         onAddPlan={vi.fn()}

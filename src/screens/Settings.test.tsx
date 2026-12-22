@@ -115,7 +115,9 @@ describe("Settings screen", () => {
       />
     );
 
-    expect(screen.getByText("Optional · Saved to your own Google Drive")).toBeInTheDocument();
+    expect(screen.getByText("Google Drive Sync")).toBeInTheDocument();
+    expect(screen.getByText("Local Backup")).toBeInTheDocument();
+    expect(screen.getByText("Optional · Auto-saves to your Google Drive")).toBeInTheDocument();
     fireEvent.click(screen.getByRole("button", { name: "Sign in" }));
     await waitFor(() => {
       expect(screen.getByRole("alert")).toHaveTextContent(
@@ -143,12 +145,24 @@ describe("Settings screen", () => {
     );
 
     expect(screen.getByText("alex@example.com")).toBeInTheDocument();
-    expect(screen.getByText(/Last synced/i)).toBeInTheDocument();
+    expect(screen.getByText(/Last synced.*Auto-sync on/i)).toBeInTheDocument();
 
     fireEvent.click(screen.getByRole("button", { name: /Sync Now/i }));
     await waitFor(() => expect(onGoogleSyncNow).toHaveBeenCalledTimes(1));
 
+    // Clicking Sign out opens confirmation modal first
     fireEvent.click(screen.getByRole("button", { name: "Sign out of Google" }));
+    expect(screen.getByRole("dialog", { name: "Sign Out" })).toBeInTheDocument();
+    expect(onGoogleSignOut).not.toHaveBeenCalled();
+
+    // Cancel keeps user signed in
+    fireEvent.click(screen.getByRole("button", { name: "Cancel" }));
+    expect(screen.queryByRole("dialog", { name: "Sign Out" })).not.toBeInTheDocument();
+    expect(onGoogleSignOut).not.toHaveBeenCalled();
+
+    // Confirming Sign Out invokes handler
+    fireEvent.click(screen.getByRole("button", { name: "Sign out of Google" }));
+    fireEvent.click(screen.getByRole("button", { name: "Sign Out" }));
     await waitFor(() => expect(onGoogleSignOut).toHaveBeenCalledTimes(1));
   });
 

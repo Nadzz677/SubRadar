@@ -22,6 +22,64 @@ class MainActivity : TauriActivity() {
 
   @Volatile private var pendingBackupRequestId: String? = null
   @Volatile private var pendingBackupBytes: ByteArray? = null
+  @Volatile private var pendingRestoreRequestId: String? = null
+
+  private val openBackupLauncher = registerForActivityResult(
+    ActivityResultContracts.OpenDocument()
+  ) { uri: Uri? ->
+    val requestId = pendingRestoreRequestId
+    pendingRestoreRequestId = null
+    if (requestId == null) return@registerForActivityResult
+    if (uri == null) {
+      emitBackupPickResult(requestId, false, true, null, null)
+      return@registerForActivityResult
+    }
+    ioExecutor.execute {
+      try {
+        val maxBytes = 5 * 1024 * 1024
+        val text = contentResolver.openInputStream(uri)?.use { input ->
+          val out = java.io.ByteArrayOutputStream()
+          val buf = ByteArray(8192)
+          var total = 0
+          while (true) {
+            val read = input.read(buf)
+            if (read == -1) break
+            total += read
+            if (total > maxBytes) {
+              throw IllegalStateException("Backup file is too large.")
+            }
+            out.write(buf, 0, read)
+          }
+          out.toString("UTF-8")
+        } ?: throw IllegalStateException("Could not read selected file.")
+        emitBackupPickResult(requestId, true, false, text, null)
+      } catch (e: Exception) {
+        val msg = if (e.message == "Backup file is too large.") {
+          "Backup file is too large."
+        } else {
+          "Could not read that backup file."
+        }
+        emitBackupPickResult(requestId, false, false, null, msg)
+      }
+    }
+  }
+
+  private fun emitBackupPickResult(
+    requestId: String,
+    ok: Boolean,
+    canceled: Boolean,
+    data: String?,
+    error: String?
+  ) {
+    val detail = JSONObject().apply {
+      put("requestId", requestId)
+      put("ok", ok)
+      put("canceled", canceled)
+      put("data", data ?: JSONObject.NULL)
+      put("error", error ?: JSONObject.NULL)
+    }.toString()
+    emitWebViewEvent("subradar-backup-pick", detail)
+  }
 
   private val createBackupLauncher = registerForActivityResult(
     ActivityResultContracts.CreateDocument("application/json")
@@ -99,6 +157,21 @@ class MainActivity : TauriActivity() {
           pendingBackupRequestId = null
           pendingBackupBytes = null
           emitBackupSaveResult(requestId, false, false, "No file manager available to save backup.")
+        }
+      }
+    }
+
+    @JavascriptInterface
+    fun pickBackupFile(requestId: String) {
+      runOnUiThread {
+        pendingRestoreRequestId = requestId
+        try {
+          openBackupLauncher.launch(
+            arrayOf("application/json", "text/plain", "application/octet-stream", "*/*")
+          )
+        } catch (_: Exception) {
+          pendingRestoreRequestId = null
+          emitBackupPickResult(requestId, false, false, null, "No file picker available.")
         }
       }
     }

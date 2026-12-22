@@ -72,7 +72,7 @@ describe("SubRadar screens & user flows", () => {
       expect(screen.getByRole("heading", { name: "Plan Details" })).toBeInTheDocument();
     });
     expect(screen.getByRole("heading", { name: "Spotify" })).toBeInTheDocument();
-    expect(screen.getByText("$143.88")).toBeInTheDocument();
+    expect(screen.getByText("RM 143.88")).toBeInTheDocument();
 
     fireEvent.click(screen.getByRole("button", { name: "Mark as Canceled" }));
     await waitFor(() => {

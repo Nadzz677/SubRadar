@@ -128,6 +128,37 @@ export function App() {
   const [notifPermGranted, setNotifPermGranted] = useState(true);
   const [toast, setToast] = useState<string | null>(null);
   const lastThemeRef = useRef(settings.theme);
+  const googleSignedInRef = useRef(googleStatus.signedIn);
+  googleSignedInRef.current = googleStatus.signedIn;
+  const autoSyncTimerRef = useRef<number | null>(null);
+
+  useEffect(() => {
+    return () => {
+      if (autoSyncTimerRef.current !== null) {
+        window.clearTimeout(autoSyncTimerRef.current);
+      }
+    };
+  }, []);
+
+  const scheduleGoogleAutoSync = useCallback(() => {
+    if (!googleSignedInRef.current || !isTauriRuntime()) return;
+    if (autoSyncTimerRef.current !== null) {
+      window.clearTimeout(autoSyncTimerRef.current);
+    }
+    autoSyncTimerRef.current = window.setTimeout(() => {
+      autoSyncTimerRef.current = null;
+      if (!googleSignedInRef.current) return;
+      void (async () => {
+        try {
+          const payload = await invokeExportBackup();
+          const nextStatus = await uploadBackupToGoogleDrive(JSON.stringify(payload));
+          setGoogleStatus(nextStatus);
+        } catch {
+          // Silent background sync: keep local changes safe if offline.
+        }
+      })();
+    }, 1200);
+  }, []);
 
   const showToast = useCallback((message: string) => {
     setToast(message);
@@ -312,6 +343,7 @@ export function App() {
     setSelectedPlanId(saved.id);
     setRoute("details");
     showToast(input.id ? "Plan updated." : "Plan saved.");
+    scheduleGoogleAutoSync();
   };
 
   const handleMarkCanceled = async (plan: Plan) => {
@@ -329,6 +361,7 @@ export function App() {
       );
     }
     showToast(`${plan.name} marked as canceled.`);
+    scheduleGoogleAutoSync();
   };
 
   const handleAdvanceCycle = async (plan: Plan) => {
@@ -346,6 +379,7 @@ export function App() {
       setPlans((prev) => prev.map((p) => (p.id === plan.id ? updated : p)));
     }
     showToast(`Next charge moved to ${formatShortDate(updated.nextChargeDate)}.`);
+    scheduleGoogleAutoSync();
   };
 
   const handleResumePlan = async (plan: Plan) => {
@@ -368,6 +402,7 @@ export function App() {
       setPlans((prev) => prev.map((p) => (p.id === plan.id ? updated : p)));
     }
     showToast(`${plan.name} resumed.`);
+    scheduleGoogleAutoSync();
   };
 
   const handleDeletePlan = async (plan: Plan) => {
@@ -383,6 +418,7 @@ export function App() {
     setSelectedPlanId(null);
     setRoute("plans");
     showToast(`${plan.name} removed.`);
+    scheduleGoogleAutoSync();
   };
 
   const handleTogglePlanReminder = async (plan: Plan, enabled: boolean) => {
@@ -411,6 +447,7 @@ export function App() {
         prev.map((p) => (p.id === plan.id ? { ...p, reminderEnabled: enabled } : p))
       );
     }
+    scheduleGoogleAutoSync();
   };
 
   const handleParseEmail = async (rawText: string): Promise<ParsedReceiptDraft> => {
@@ -438,6 +475,7 @@ export function App() {
       setSettings(saved);
       await rescheduleAllReminders(plans, saved);
     }
+    scheduleGoogleAutoSync();
   };
 
   const handleRequestNotificationPermission = async (): Promise<boolean> => {
@@ -476,6 +514,7 @@ export function App() {
         ? "Renewal date updated."
         : `${pastPlans.length} renewal dates updated.`
     );
+    scheduleGoogleAutoSync();
   };
 
   const handleDismissAlert = async (alertId: string) => {
@@ -535,6 +574,33 @@ export function App() {
     }
   };
 
+  const handleImportBackupJson = async (rawJson: string) => {
+    if (isTauriRuntime()) {
+      await invokeImportBackupJson(rawJson);
+      const [nextSettings, nextPlans, nextAlerts] = await Promise.all([
+        getSettings(),
+        getPlans(),
+        getAlertHistory(),
+      ]);
+      setSettings(nextSettings);
+      setPlans(nextPlans);
+      setAlertHistory(nextAlerts);
+      await rescheduleAllReminders(nextPlans, nextSettings);
+    } else {
+      const parsed: unknown = JSON.parse(rawJson);
+      if (
+        !parsed ||
+        typeof parsed !== "object" ||
+        !("schemaVersion" in parsed) ||
+        !("plans" in parsed) ||
+        !Array.isArray((parsed as BackupPayload).plans)
+      ) {
+        throw new Error("That file does not look like a SubRadar backup.");
+      }
+      await handleImportBackup(parsed as BackupPayload);
+    }
+  };
+
   const handleGoogleSignIn = async () => {
     const status = await signInWithGoogle();
     setGoogleStatus(status);
@@ -548,25 +614,15 @@ export function App() {
 
   const handleGoogleRestore = async () => {
     const { backupJson, status } = await downloadBackupFromGoogleDrive();
-    if (isTauriRuntime()) {
-      await invokeImportBackupJson(backupJson);
-      const [nextSettings, nextPlans, nextAlerts] = await Promise.all([
-        getSettings(),
-        getPlans(),
-        getAlertHistory(),
-      ]);
-      setSettings(nextSettings);
-      setPlans(nextPlans);
-      setAlertHistory(nextAlerts);
-      await rescheduleAllReminders(nextPlans, nextSettings);
-    } else {
-      const parsed = JSON.parse(backupJson) as BackupPayload;
-      await handleImportBackup(parsed);
-    }
+    await handleImportBackupJson(backupJson);
     setGoogleStatus(status);
   };
 
   const handleGoogleSignOut = async () => {
+    if (autoSyncTimerRef.current !== null) {
+      window.clearTimeout(autoSyncTimerRef.current);
+      autoSyncTimerRef.current = null;
+    }
     const status = await signOutFromGoogle();
     setGoogleStatus(status ?? EMPTY_GOOGLE_STATUS);
   };
@@ -677,6 +733,7 @@ export function App() {
             onReplayTour={() => setRoute("welcome")}
             onExportBackup={handleExportBackup}
             onImportBackup={handleImportBackup}
+            onImportBackupJson={handleImportBackupJson}
             notificationPermissionGranted={notifPermGranted}
             onRequestNotificationPermission={handleRequestNotificationPermission}
             googleStatus={googleStatus}

@@ -147,15 +147,25 @@ jobs:
           set -euo pipefail
           APK_OUT_DIR="$RUNNER_TEMP/release-apks"
           mkdir -p "$APK_OUT_DIR"
+          VERSION="${GITHUB_REF_NAME#v}"
           mapfile -d '' APKS < <(find src-tauri/gen/android/app/build/outputs/apk -type f -name "*-release.apk" -print0)
           if [ "${#APKS[@]}" -eq 0 ]; then
             echo "No signed release APK found in src-tauri/gen/android/app/build/outputs/apk" >&2
             exit 1
           fi
           for apk in "${APKS[@]}"; do
-            cp -- "$apk" "$APK_OUT_DIR/"
+            base="$(basename "$apk")"
+            if [ "$base" = "app-universal-release.apk" ]; then
+              cp -- "$apk" "$APK_OUT_DIR/SubRadar${VERSION}.apk"
+            else
+              cp -- "$apk" "$APK_OUT_DIR/$base"
+            fi
           done
           ls -lh "$APK_OUT_DIR"
+          APKSIGNER="$(find "$ANDROID_HOME/build-tools" -name apksigner | sort -V | tail -n 1)"
+          if [ -n "$APKSIGNER" ] && [ -f "$APK_OUT_DIR/SubRadar${VERSION}.apk" ]; then
+            "$APKSIGNER" verify --verbose --print-certs "$APK_OUT_DIR/SubRadar${VERSION}.apk"
+          fi
           echo "apk_dir=$APK_OUT_DIR" >> "$GITHUB_OUTPUT"
 
       - name: Upload APK workflow artifact

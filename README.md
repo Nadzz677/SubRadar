@@ -1,69 +1,157 @@
-# SubRadar
+<div align="center">
+  <img src="src-tauri/icons/128x128.png" alt="SubRadar logo" width="96" height="96" />
+  <h1>SubRadar</h1>
+  <p>A calm, private Android app that helps you keep track of your subscriptions and catch free trials before they charge you.</p>
 
-A private, local-first subscription and free-trial tracker built as a Tauri v2 Android app (`com.nadzz677.subradar`).
+  <p>
+    <a href="https://github.com/Nadzz677/SubRadar/releases/latest">
+      <img src="https://img.shields.io/badge/Download_APK-v1.0.0-1E40AF?style=for-the-badge&logo=android&logoColor=white" alt="Download SubRadar APK" />
+    </a>
+    <a href="https://github.com/Nadzz677/SubRadar/actions/workflows/ci.yml">
+      <img src="https://img.shields.io/github/actions/workflow/status/Nadzz677/SubRadar/ci.yml?branch=main&style=for-the-badge&label=CI" alt="CI Status" />
+    </a>
+    <a href="PRIVACY.md">
+      <img src="https://img.shields.io/badge/Privacy-On--Device_First-15803D?style=for-the-badge" alt="On-Device Privacy" />
+    </a>
+  </p>
 
-## Stack
+  <p>
+    <a href="#screenshots">Screenshots</a> ·
+    <a href="#features">Features</a> ·
+    <a href="#what-subradar-provides-and-does-not-provide">What It Does</a> ·
+    <a href="#tech-stack">Tech Stack</a> ·
+    <a href="#privacy-and-usage">Privacy</a> ·
+    <a href="#local-development">Development</a>
+  </p>
+</div>
 
-- **App shell & mobile runtime:** Tauri v2 (Android)
-- **Backend:** Rust (`rusqlite` with bundled SQLite, `serde`, `tauri-plugin-notification`, `tauri-plugin-opener`)
-- **Frontend:** React 19, TypeScript, Vite, Tailwind CSS v4 (`@tailwindcss/vite`), `lucide-react`
-- **Testing:** Vitest + jsdom, `cargo test`
+---
 
-## Architecture
+## Overview
 
-```text
-src/
-  styles/tokens.css         # Warm cream light & dark CSS variables
-  types/subscription.ts     # Shared TypeScript interfaces (integer cents)
-  lib/commands.ts           # Typed invoke wrappers for Rust commands
-  components/BottomNav.tsx  # Floating 2-1-2 pill nav with safe-area padding
-  screens/                  # WelcomeTour, Home, MyPlans, AddPlan, PlanDetails, Alerts, Settings
-  App.tsx / main.tsx        # App shell & theme wiring
-src-tauri/
-  capabilities/default.json # Least-privilege plugin permissions
-  src/
-    models.rs               # Shared Rust structs & https:// URL validation
-    db.rs                   # Schema + idempotent migrations (plans, app_settings, alert_history)
-    commands.rs             # Tauri command contract stubs
-    parser.rs               # Length-limited receipt email parser stub
-    notifications.rs        # Custom-offset local reminder stub
-    lib.rs / main.rs        # App entrypoints
-```
+Most people forget about at least one recurring charge or free trial every year. **SubRadar** gives you one quiet place on your phone to see what you pay for, when the next bill is coming, and where to cancel if you no longer need a service.
 
-All monetary values are stored as integer cents (`priceCents` / `price_cents`) to avoid floating-point math. No account or login is required.
+There is no account sign-up required, no bank connection, and no ads. Everything stays on your phone by default, with optional local backup files and optional Google Drive backup saved only inside your own Google account.
 
-## Local Setup
+---
+
+## Screenshots
+
+<p align="center">
+  <img src="docs/screenshots/tour-1-overview.jpg" alt="Every plan in one calm place" width="21%" />
+  <img src="docs/screenshots/tour-2-trials.jpg" alt="Catch free trials before they charge" width="21%" />
+  <img src="docs/screenshots/tour-3-autofill.jpg" alt="Add a plan in seconds" width="21%" />
+  <img src="docs/screenshots/tour-4-privacy.jpg" alt="Private on your phone" width="21%" />
+</p>
+
+---
+
+## Download and Install (Android)
+
+1. Go to the [latest GitHub Release](https://github.com/Nadzz677/SubRadar/releases/latest).
+2. Download **`SubRadar1.0.0.apk`**.
+3. Open the file on your Android phone (Android 7.0 or newer) and allow installs from your browser or file manager if asked.
+4. Future releases install cleanly right over the previous version without losing your saved plans.
+
+---
+
+## Features
+
+- **Clear spending overview:** Switch between Monthly and Yearly totals outside the card, and explore your breakdown using either a bar view or a donut pie chart showing every active plan by name.
+- **Free-trial alerts before you get charged:** Pick your own reminder timing for each plan, including same day, 1 day, 3 days, 1 week, or any custom number of days before renewal.
+- **Add plans in seconds:** Type details manually or paste a signup or receipt email so SubRadar can prefill the name, price, currency, cycle, and date locally on your phone.
+- **75+ dark-tile service icons and official links:** Choose from popular apps like Spotify, YouTube, Netflix, ChatGPT, Google Gemini, OneDrive, Claude, and more, complete with verified `https://` account and cancel links that auto-fill when empty. You can also upload a custom image from your gallery.
+- **Smart renewal and sorting:** Roll active plans forward to the next cycle with one tap, resume canceled plans anytime, and sort your list by next charge date, highest monthly cost, or name A to Z.
+- **8 calm themes and 13 currencies:** Pick Cream, Sage, Lavender, Ocean, Dark, Midnight, Forest, Espresso, or Match phone, and track plans in USD, MYR, EUR, GBP, SGD, AUD, CAD, JPY, KRW, INR, IDR, PHP, or THB.
+- **Flexible backups:** Keep local JSON backup files using Android's native save dialog, or turn on optional Google Drive backup saved strictly in your own hidden app folder.
+
+---
+
+## What SubRadar Provides and Does Not Provide
+
+### What it provides
+- A private space on your phone to track free trials, active subscriptions, and canceled plans.
+- On-device reminders before a trial or renewal charges you.
+- Quick plan entry through manual input or local receipt email parsing.
+- Exact cent-based monthly and yearly spending totals with bar and pie charts across 13 currencies.
+- Local backup and restore files plus optional Google Drive app-private backup.
+
+### What it does not provide
+- No bank account, credit card, or email inbox connections, and no automatic transaction scanning.
+- SubRadar cannot cancel a subscription for you. You always confirm cancellation directly with each provider.
+- No automatic exchange-rate conversion between different currencies.
+- No refunds, billing dispute handling, or financial advice.
+
+---
+
+## Tech Stack
+
+| Layer | Technology |
+| --- | --- |
+| Mobile shell | Tauri v2 (Android) |
+| Backend | Rust, `rusqlite` (bundled SQLite), `tauri-plugin-notification`, `tauri-plugin-opener` |
+| Frontend | React 19, TypeScript, Vite, Tailwind CSS v4 |
+| Icons | `lucide-react`, `simple-icons` (75+ dark-tile brand marks) |
+| Android native bridge | Kotlin, Chrome Custom Tabs (OAuth 2.0 PKCE), Android Keystore (`AES-256-GCM`), Storage Access Framework |
+| Testing and CI/CD | Vitest, jsdom, Cargo Test, Clippy, GitHub Actions (automated CI + signed APK releases on `v*` tags) |
+
+---
+
+## Privacy and Usage
+
+SubRadar is built to be **local-first and private**:
+
+- Your plans, notes, reminder schedules, alert history, and custom logo images stay inside private app storage on your phone.
+- When you paste a receipt email to prefill a plan, it is read locally on your device and cleared when you leave the form.
+- If you choose to connect **Google Drive backup**, SubRadar only asks for `openid`, `email`, and the non-sensitive `drive.appdata` scope so it can read and write only its own hidden `subradar-backup.json` file. It can never view your other Google Drive files.
+- OAuth tokens are encrypted using Android Keystore (`AES-256-GCM`) and never touch WebView `localStorage`.
+- Release builds block cleartext HTTP traffic, disable Android auto-backup extraction, validate external links strictly as `https://`, and verify uploaded image headers by magic bytes.
+
+Read the full documents anytime:
+- [Privacy Policy](PRIVACY.md)
+- [Terms of Service](TERMS.md)
+- [Security Policy](SECURITY.md)
+
+---
+
+## Local Development
+
+### Prerequisites
+- Node.js 22+
+- Rust stable toolchain (plus Android targets for mobile builds)
+- Android SDK, NDK, and JDK 17 (for building APKs locally)
+
+### Setup and checks
 
 ```bash
-# Install frontend dependencies
-npm install
+# Install dependencies
+npm ci
 
-# Run checks & tests
+# Optional: enable Google Drive backup in local debug builds
+cp .env.example .env
+# Then add your Android OAuth Client ID to VITE_GOOGLE_CLIENT_ID
+
+# Run frontend checks and tests
 npx tsc --noEmit
 npm test -- --run
-cargo check --manifest-path src-tauri/Cargo.toml
-cargo test --manifest-path src-tauri/Cargo.toml
 
-# Initialize or run on Android (requires JDK 17, Android SDK, and NDK)
-npm run tauri android init
-npm run tauri android dev
+# Run Rust backend checks and tests
+cd src-tauri
+cargo test --locked
+cargo clippy --all-targets -- -D warnings
 ```
 
-## Release Signing Secrets
+### Build Android APK
 
-`.github/workflows/release-android.yml` builds and attaches a signed APK to a GitHub Release on `v*` tags using these GitHub Secrets:
+```bash
+# Debug APK for local testing
+npm run tauri android build -- --apk --debug --target aarch64
+```
 
-- `UPLOAD_KEYSTORE_BASE64`
-- `KEYSTORE_PASSWORD`
-- `KEY_ALIAS`
-- `KEY_PASSWORD`
+Signed release APKs are built and published automatically on GitHub whenever a version tag like `v1.0.0` is pushed.
 
-Never commit `*.jks`, `*.keystore`, `keystore.properties`, `.env*`, or `src-tauri/gen/android/local.properties`.
+---
 
-## Roadmap
+## Author and Feedback
 
-1. **Phase 1 (Complete):** Project scaffold, design tokens, shared types, screen/nav stubs, Rust modules & least-privilege capabilities, Android skeleton, and CI/CD workflows.
-2. **Phase 2:** Local persistence CRUD (`plans`, `app_settings`, `alert_history`), Home dashboard calculations, and My Plans filtering.
-3. **Phase 3:** Add/Edit plan flow, logo picker, safe receipt email parsing, and Plan Details with `https://` cancel links.
-4. **Phase 4:** Local scheduled reminders (custom offset days + Android notification channel) and Alerts history.
-5. **Phase 5:** Settings (currency, light/dark theme, local backup/restore, optional Google Drive backup), polish, and release signing verification.
+Built by **[Nadzz677](https://github.com/Nadzz677)**. Found a bug or have an idea? Open an issue on [GitHub Issues](https://github.com/Nadzz677/SubRadar/issues).

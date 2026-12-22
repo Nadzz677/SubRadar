@@ -200,6 +200,130 @@ export function Settings({
     <section className="mx-auto max-w-md space-y-5 px-4 pt-5">
       <h1 className="text-[28px] font-bold tracking-tight">Settings</h1>
 
+      {/* GOOGLE DRIVE SYNC */}
+      <div className="space-y-2">
+        <h2 className="px-1 text-xs font-semibold uppercase tracking-wide text-[var(--color-text-secondary)]">
+          Google Drive Sync
+        </h2>
+        <div className="rounded-[var(--radius-card)] border border-[var(--color-border)] bg-[var(--color-surface)] p-4 shadow-[var(--shadow-card)]">
+          <div className="space-y-3">
+            <div className="flex items-center gap-3">
+              <div className="flex h-10 w-10 shrink-0 items-center justify-center rounded-xl border border-[var(--color-border)] bg-[var(--color-bg)]">
+                <GoogleIcon size={20} />
+              </div>
+              <div className="min-w-0 flex-1">
+                <p className="truncate text-sm font-semibold">
+                  {googleStatus.signedIn && googleStatus.email
+                    ? googleStatus.email
+                    : "Google Account"}
+                </p>
+                <p className="truncate text-xs text-[var(--color-text-secondary)]">
+                  {googleStatus.signedIn
+                    ? `${formatLastSynced(googleStatus.lastSyncedAt)} · Auto-sync on`
+                    : "Optional · Auto-saves to your Google Drive"}
+                </p>
+              </div>
+              {!googleStatus.signedIn && (
+                <button
+                  type="button"
+                  disabled={googleBusy !== null}
+                  onClick={() =>
+                    void runGoogleAction("signin", onGoogleSignIn, "Signed in to Google Drive.")
+                  }
+                  className="min-h-[40px] shrink-0 rounded-full border border-[var(--color-border)] bg-[var(--color-surface)] px-4 text-xs font-semibold text-[var(--color-text)] transition-transform active:scale-95 disabled:opacity-60"
+                >
+                  {googleBusy === "signin" ? "Signing in..." : "Sign in"}
+                </button>
+              )}
+            </div>
+
+            {googleStatus.signedIn && (
+              <div className="space-y-2 pt-0.5">
+                <button
+                  type="button"
+                  disabled={googleBusy !== null}
+                  onClick={() =>
+                    void runGoogleAction("sync", onGoogleSyncNow, "Synced backup to Google Drive.")
+                  }
+                  className="flex min-h-[46px] w-full items-center justify-center gap-2 rounded-[var(--radius-control)] bg-[var(--color-accent)] px-4 text-sm font-semibold text-[var(--color-accent-contrast)] transition-transform active:scale-[0.98] disabled:opacity-60"
+                >
+                  <RefreshCw
+                    size={16}
+                    className={googleBusy === "sync" ? "animate-spin" : ""}
+                  />
+                  {googleBusy === "sync" ? "Syncing..." : "Sync Now"}
+                </button>
+                <button
+                  type="button"
+                  disabled={googleBusy !== null}
+                  onClick={() =>
+                    void runGoogleAction(
+                      "restore",
+                      onGoogleRestore,
+                      "Backup restored from Google Drive."
+                    )
+                  }
+                  className="flex min-h-[46px] w-full items-center justify-center gap-2 rounded-[var(--radius-control)] border border-[var(--color-border)] bg-[var(--color-surface)] px-4 text-sm font-semibold text-[var(--color-text)] transition-transform active:scale-[0.98] disabled:opacity-60"
+                >
+                  <CloudDownload size={16} />
+                  {googleBusy === "restore" ? "Restoring..." : "Restore from Google Drive"}
+                </button>
+                <button
+                  type="button"
+                  disabled={googleBusy !== null}
+                  onClick={() => {
+                    triggerHaptic();
+                    setConfirmSignOut(true);
+                  }}
+                  aria-label="Sign out of Google"
+                  className="flex min-h-[46px] w-full items-center justify-center gap-2 rounded-[var(--radius-control)] border border-[var(--color-danger-border)] bg-[var(--color-danger-soft)] px-4 text-sm font-semibold text-[var(--color-danger)] transition-transform active:scale-[0.98] disabled:opacity-60"
+                >
+                  <LogOut size={16} />
+                  Sign out
+                </button>
+              </div>
+            )}
+          </div>
+        </div>
+      </div>
+
+      {/* LOCAL BACKUP */}
+      <div className="space-y-2">
+        <h2 className="px-1 text-xs font-semibold uppercase tracking-wide text-[var(--color-text-secondary)]">
+          Local Backup
+        </h2>
+        <div className="space-y-3 rounded-[var(--radius-card)] border border-[var(--color-border)] bg-[var(--color-surface)] p-4 shadow-[var(--shadow-card)]">
+          <p className="text-xs text-[var(--color-text-secondary)]">
+            Save or restore a backup file directly on this device.
+          </p>
+          <input
+            ref={fileInputRef}
+            type="file"
+            accept="application/json,.json"
+            onChange={handleRestoreFile}
+            className="hidden"
+          />
+          <div className="grid grid-cols-2 gap-2.5">
+            <button
+              type="button"
+              onClick={handleBackup}
+              className="flex min-h-[46px] items-center justify-center gap-2 rounded-[var(--radius-control)] bg-[var(--color-surface-muted)] text-sm font-semibold text-[var(--color-text)] transition-transform active:scale-[0.98]"
+            >
+              <Download size={16} />
+              Save Backup
+            </button>
+            <button
+              type="button"
+              onClick={() => void handleRestoreClick()}
+              className="flex min-h-[46px] items-center justify-center gap-2 rounded-[var(--radius-control)] bg-[var(--color-surface-muted)] text-sm font-semibold text-[var(--color-text)] transition-transform active:scale-[0.98]"
+            >
+              <Upload size={16} />
+              Restore File
+            </button>
+          </div>
+        </div>
+      </div>
+
       {/* REMINDERS */}
       <div className="space-y-2">
         <h2 className="px-1 text-xs font-semibold uppercase tracking-wide text-[var(--color-text-secondary)]">
@@ -269,130 +393,6 @@ export function Settings({
               value={settings.theme}
               onChange={(next) => void patch({ theme: next })}
             />
-          </div>
-        </div>
-      </div>
-
-      {/* GOOGLE DRIVE SYNC */}
-      <div className="space-y-2">
-        <h2 className="px-1 text-xs font-semibold uppercase tracking-wide text-[var(--color-text-secondary)]">
-          Google Drive Sync
-        </h2>
-        <div className="rounded-[var(--radius-card)] border border-[var(--color-border)] bg-[var(--color-surface)] p-4 shadow-[var(--shadow-card)]">
-          <div className="space-y-3">
-            <div className="flex items-center gap-3">
-              <div className="flex h-10 w-10 shrink-0 items-center justify-center rounded-xl border border-[var(--color-border)] bg-[var(--color-bg)]">
-                <GoogleIcon size={20} />
-              </div>
-              <div className="min-w-0 flex-1">
-                <p className="truncate text-sm font-semibold">
-                  {googleStatus.signedIn && googleStatus.email
-                    ? googleStatus.email
-                    : "Google Account"}
-                </p>
-                <p className="truncate text-xs text-[var(--color-text-secondary)]">
-                  {googleStatus.signedIn
-                    ? `${formatLastSynced(googleStatus.lastSyncedAt)} · Auto-sync on`
-                    : "Optional · Auto-saves to your Google Drive"}
-                </p>
-              </div>
-              {!googleStatus.signedIn && (
-                <button
-                  type="button"
-                  disabled={googleBusy !== null}
-                  onClick={() =>
-                    void runGoogleAction("signin", onGoogleSignIn, "Signed in to Google Drive.")
-                  }
-                  className="min-h-[40px] shrink-0 rounded-full border border-[var(--color-border)] bg-[var(--color-surface)] px-4 text-xs font-semibold text-[var(--color-text)] transition-transform active:scale-95 disabled:opacity-60"
-                >
-                  {googleBusy === "signin" ? "Signing in..." : "Sign in"}
-                </button>
-              )}
-            </div>
-
-            {googleStatus.signedIn && (
-              <div className="flex flex-wrap items-center gap-2 pt-0.5">
-                <button
-                  type="button"
-                  disabled={googleBusy !== null}
-                  onClick={() =>
-                    void runGoogleAction("sync", onGoogleSyncNow, "Synced backup to Google Drive.")
-                  }
-                  className="inline-flex min-h-[42px] flex-1 items-center justify-center gap-1.5 rounded-[var(--radius-control)] bg-[var(--color-accent)] px-3 text-xs font-semibold text-[var(--color-accent-contrast)] transition-transform active:scale-[0.98] disabled:opacity-60"
-                >
-                  <RefreshCw
-                    size={14}
-                    className={googleBusy === "sync" ? "animate-spin" : ""}
-                  />
-                  {googleBusy === "sync" ? "Syncing..." : "Sync Now"}
-                </button>
-                <button
-                  type="button"
-                  disabled={googleBusy !== null}
-                  onClick={() =>
-                    void runGoogleAction(
-                      "restore",
-                      onGoogleRestore,
-                      "Backup restored from Google Drive."
-                    )
-                  }
-                  className="inline-flex min-h-[42px] items-center justify-center gap-1.5 rounded-[var(--radius-control)] border border-[var(--color-border)] bg-[var(--color-surface)] px-3.5 text-xs font-semibold text-[var(--color-text)] transition-transform active:scale-[0.98] disabled:opacity-60"
-                >
-                  <CloudDownload size={14} />
-                  {googleBusy === "restore" ? "Restoring..." : "Restore"}
-                </button>
-                <button
-                  type="button"
-                  disabled={googleBusy !== null}
-                  onClick={() => {
-                    triggerHaptic();
-                    setConfirmSignOut(true);
-                  }}
-                  aria-label="Sign out of Google"
-                  className="inline-flex min-h-[42px] items-center justify-center gap-1 rounded-[var(--radius-control)] border border-[var(--color-danger-border)] bg-[var(--color-danger-soft)] px-3 text-xs font-semibold text-[var(--color-danger)] transition-transform active:scale-[0.98] disabled:opacity-60"
-                >
-                  <LogOut size={14} />
-                  Sign out
-                </button>
-              </div>
-            )}
-          </div>
-        </div>
-      </div>
-
-      {/* LOCAL BACKUP */}
-      <div className="space-y-2">
-        <h2 className="px-1 text-xs font-semibold uppercase tracking-wide text-[var(--color-text-secondary)]">
-          Local Backup
-        </h2>
-        <div className="space-y-3 rounded-[var(--radius-card)] border border-[var(--color-border)] bg-[var(--color-surface)] p-4 shadow-[var(--shadow-card)]">
-          <p className="text-xs text-[var(--color-text-secondary)]">
-            Save or restore a backup file directly on this device.
-          </p>
-          <input
-            ref={fileInputRef}
-            type="file"
-            accept="application/json,.json"
-            onChange={handleRestoreFile}
-            className="hidden"
-          />
-          <div className="grid grid-cols-2 gap-2.5">
-            <button
-              type="button"
-              onClick={handleBackup}
-              className="flex min-h-[46px] items-center justify-center gap-2 rounded-[var(--radius-control)] bg-[var(--color-surface-muted)] text-sm font-semibold text-[var(--color-text)] transition-transform active:scale-[0.98]"
-            >
-              <Download size={16} />
-              Save Backup
-            </button>
-            <button
-              type="button"
-              onClick={() => void handleRestoreClick()}
-              className="flex min-h-[46px] items-center justify-center gap-2 rounded-[var(--radius-control)] bg-[var(--color-surface-muted)] text-sm font-semibold text-[var(--color-text)] transition-transform active:scale-[0.98]"
-            >
-              <Upload size={16} />
-              Restore File
-            </button>
           </div>
         </div>
       </div>
@@ -638,7 +638,7 @@ export function Settings({
       </div>
 
       <p className="pb-2 text-center text-xs text-[var(--color-text-secondary)]">
-        SubRadar · v1.0.1
+        SubRadar · v1.0.2
       </p>
 
       {confirmSignOut &&

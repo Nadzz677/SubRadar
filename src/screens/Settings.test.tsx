@@ -89,7 +89,7 @@ describe("Settings screen", () => {
     // Replay welcome tour
     fireEvent.click(screen.getByRole("button", { name: "Replay welcome tour" }));
     expect(onReplayTour).toHaveBeenCalledTimes(1);
-    expect(screen.getByText("SubRadar · v1.0.1")).toBeInTheDocument();
+    expect(screen.getByText("SubRadar · v1.0.2")).toBeInTheDocument();
   });
 
   it("renders signed-out and signed-in Google Drive backup states cleanly", async () => {

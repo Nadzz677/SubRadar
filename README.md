@@ -5,7 +5,7 @@
 
   <p>
     <a href="https://github.com/Nadzz677/SubRadar/releases/latest">
-      <img src="https://img.shields.io/badge/Download_APK-v1.0.1-1E40AF?style=for-the-badge&logo=android&logoColor=white" alt="Download SubRadar APK" />
+      <img src="https://img.shields.io/badge/Download_APK-v1.0.2-1E40AF?style=for-the-badge&logo=android&logoColor=white" alt="Download SubRadar APK" />
     </a>
     <a href="https://github.com/Nadzz677/SubRadar/actions/workflows/ci.yml">
       <img src="https://img.shields.io/github/actions/workflow/status/Nadzz677/SubRadar/ci.yml?branch=main&style=for-the-badge&label=CI" alt="CI Status" />
@@ -50,13 +50,17 @@ There is no account sign-up required, no bank connection, and no ads. Everything
 ## Download and Install (Android)
 
 1. Go to the [latest GitHub Release](https://github.com/Nadzz677/SubRadar/releases/latest).
-2. Download **`SubRadar1.0.1.apk`**.
+2. Download **`SubRadar1.0.2.apk`**.
 3. Open the file on your Android phone (Android 7.0 or newer) and allow installs from your browser or file manager if asked.
 4. Future releases install cleanly right over the previous version without losing your saved plans.
 
 ---
 
 ## What's New
+
+### v1.0.2
+- Moved **Google Drive Sync** and **Local Backup** to the top of Settings, with **Reminders** directly below.
+- Changed the Google Drive action buttons (**Sync Now**, **Restore from Google Drive**, and **Sign out**) into clean full-width horizontal buttons for easier tapping.
 
 ### v1.0.1
 - Set **MYR (RM)** as the default currency for fresh installs.

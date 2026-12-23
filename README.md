@@ -61,6 +61,7 @@ There is no account sign-up required, no bank connection, and no ads. Everything
 ### v1.0.2
 - Moved **Google Drive Sync** and **Local Backup** to the top of Settings, with **Reminders** directly below.
 - Changed the Google Drive action buttons (**Sync Now**, **Restore from Google Drive**, and **Sign out**) into clean full-width horizontal buttons for easier tapping.
+- Removed unused helper exports and optimized backup restore by eliminating repeated database lookups.
 
 ### v1.0.1
 - Set **MYR (RM)** as the default currency for fresh installs.

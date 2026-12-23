@@ -33,8 +33,3 @@ export function consumeModalBack(): boolean {
   top.handler();
   return true;
 }
-
-/** Clears all registered handlers (test helper). */
-export function resetModalBackStack(): void {
-  stack.length = 0;
-}

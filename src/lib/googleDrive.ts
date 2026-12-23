@@ -37,14 +37,6 @@ export function getConfiguredGoogleClientId(): string {
   return typeof raw === "string" ? raw.trim() : "";
 }
 
-export function isGoogleDriveConfigured(): boolean {
-  return getConfiguredGoogleClientId().length > 0;
-}
-
-export function isNativeGoogleBridgeAvailable(): boolean {
-  return Boolean(window.SubRadarAndroid?.getGoogleAuthStatus);
-}
-
 export function readGoogleAuthStatus(): GoogleAuthStatus {
   const raw = window.SubRadarAndroid?.getGoogleAuthStatus?.();
   if (!raw) return EMPTY_GOOGLE_STATUS;

@@ -1,3 +1,4 @@
+use std::collections::HashSet;
 use std::path::Path;
 use std::sync::Mutex;
 
@@ -769,15 +770,10 @@ pub fn import_backup(conn: &Connection, payload: BackupPayload) -> Result<(), St
         .map_err(|e| format!("Failed to restore plan: {e}"))?;
     }
 
+    let valid_plan_ids: HashSet<&str> = payload.plans.iter().map(|p| p.id.trim()).collect();
+
     for alert in &payload.alert_history {
-        let plan_exists: bool = tx
-            .query_row(
-                "SELECT EXISTS(SELECT 1 FROM plans WHERE id = ?1)",
-                params![alert.plan_id],
-                |r| r.get(0),
-            )
-            .unwrap_or(false);
-        if !plan_exists {
+        if !valid_plan_ids.contains(alert.plan_id.as_str()) {
             continue;
         }
         tx.execute(
